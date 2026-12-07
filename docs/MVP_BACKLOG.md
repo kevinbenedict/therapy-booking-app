@@ -1,0 +1,13 @@
+# MVP backlog
+
+Ideas and requests that are out of prototype scope. Do not build these in the prototype.
+
+- Cancel and reschedule rules; no-show handling; auto-close of unfinished appointments
+- Real payments, refunds, fees
+- Email notifications, email verification, password reset
+- Editable notes with edit history
+- Date-specific blocking and time off
+- Ratings and reviews
+- Therapist onboarding, search and filtering; service catalog
+- Legal, privacy and security hardening for real health data
+- Capacitor (or similar) mobile wrapper
