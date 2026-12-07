@@ -1,6 +1,6 @@
 # Therapy Booking App (prototype)
 
-React + Vite + TypeScript front end with a Supabase backend. See `docs/SPEC.md` for the full build spec and `AGENTS.md` for working rules.
+React 19 + Vite + TypeScript front end (Tailwind v4, shadcn/ui, React Router) with a Supabase backend. See `docs/SPEC.md` for the full build spec and `AGENTS.md` for working rules.
 
 ## Quick start
 ```bash
@@ -10,6 +10,13 @@ npx playwright install chromium
 cp .env.example .env.local   # then fill in the Supabase values
 npm run dev
 ```
+
+## UI components (shadcn/ui)
+Config is in `components.json`; theme tokens are at the top of `src/index.css`. Add components as milestones need them:
+```bash
+npx shadcn@latest add input label textarea card badge calendar popover sonner skeleton alert tabs dialog
+```
+Generated files land in `src/components/ui`. After adding, localize any built-in English text (see `AGENTS.md`).
 
 ## Supabase (local)
 Requires Docker.

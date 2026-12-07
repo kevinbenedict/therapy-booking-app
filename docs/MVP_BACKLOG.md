@@ -11,3 +11,4 @@ Ideas and requests that are out of prototype scope. Do not build these in the pr
 - Therapist onboarding, search and filtering; service catalog
 - Legal, privacy and security hardening for real health data
 - Capacitor (or similar) mobile wrapper
+- Dark mode (and any theme switcher)

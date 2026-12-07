@@ -32,4 +32,9 @@ export default tseslint.config(
     files: ['src/lib/clock.ts', '**/*.test.{ts,tsx}', 'e2e/**', 'scripts/**'],
     rules: { 'no-restricted-syntax': 'off' },
   },
+  {
+    // shadcn-generated components export variants next to components.
+    files: ['src/components/ui/**'],
+    rules: { 'react-refresh/only-export-components': 'off' },
+  },
 );
