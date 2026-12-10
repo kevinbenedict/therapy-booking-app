@@ -18,6 +18,29 @@ npx shadcn@latest add input label textarea card badge calendar popover sonner sk
 ```
 Generated files land in `src/components/ui`. After adding, localize any built-in English text (see `AGENTS.md`).
 
+## Supabase hosted project (M1 onwards)
+1. **Environment values** (copy into `.env.local`; see `.env.example` for comments):
+   - `VITE_SUPABASE_URL`: the Project URL, like `https://<project-ref>.supabase.co` (Dashboard: Connect dialog, or Settings > API). Origin only, no path.
+   - `VITE_SUPABASE_ANON_KEY`: the **publishable key** (`sb_publishable_...`) from Settings > API Keys. The legacy `anon` key also works. This one is safe in the browser.
+   - `SUPABASE_SERVICE_ROLE_KEY`: the **secret key** (`sb_secret_...`) from Settings > API Keys (or the legacy `service_role` key). Used only by the seed script in M2. Never put it in a `VITE_` variable, in the repo, or in the hosting environment.
+   - Older projects may show a "Create new API keys" button; creating them does not break the legacy keys.
+2. **Turn off email confirmation** (Dashboard: Authentication, Sign In / Providers, Email, disable "Confirm email"). While it is on, sign-up shows an error because no session is returned.
+3. **Apply the migrations:**
+   ```bash
+   npx supabase login
+   npx supabase link --project-ref <project-ref>
+   npx supabase db push
+   ```
+4. **Create a test therapist** (therapists cannot be created from the app): sign up in the app, then run in the Dashboard SQL editor:
+   ```sql
+   update public.profiles set role = 'therapist'
+   where id = (select id from auth.users where email = 'the-email-you-signed-up-with');
+   ```
+   Put that email and password in `E2E_THERAPIST_EMAIL` / `E2E_THERAPIST_PASSWORD` if you want the therapist e2e test to run.
+5. **Database tests (pgTAP)** need Docker (the CLI runs `pg_prove` in a container) and the pgtap extension on the project. Enable it once: `create extension if not exists pgtap with schema extensions;` in the Dashboard SQL editor of the dev project. Then run `npm run test:db`; change the script to `supabase test db --remote` (or `--linked`) to test the hosted project. Remote runs log in as the temporary role `cli_login_postgres`, so test files start with `set local role postgres;` and use it (not `reset role`) to switch back. Tests roll back, so no data is left behind. Keep pgtap off in production.
+
+Note: hosted Supabase may reject throwaway addresses on reserved domains such as `example.com` or `.test` at sign-up. The e2e sign-up test uses `E2E_EMAIL_DOMAIN` (default `mailinator.com`). The M2 seed uses `@demo.test` emails; if the hosted project rejects them, change the domain.
+
 ## Supabase (local)
 Requires Docker.
 ```bash
