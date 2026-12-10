@@ -20,3 +20,24 @@
 
 **Known issues**
 - None known yet.
+
+## M1: Auth and RBAC
+
+**Built**
+- Migration `20261208000000_m1_profiles_auth.sql`: `app_role` enum, `profiles`, RLS and explicit grants, `current_app_role()`, sign-up trigger (always `client`)
+- pgTAP tests `supabase/tests/001_profiles_rls.test.sql` (20 assertions: sign-up role, role-escalation block, read/update/insert/delete rules, anon denied)
+- Login and signup pages (email and password, Indonesian text, validation, error mapping), logout, session handling via `AuthProvider`
+- Role guards (`RequireRole`, `PublicOnly`, `RootRedirect`) and two route trees with placeholder homes
+- Unit and component tests (routes and redirects, forms, validation, error mapping, `AuthProvider` state machine); Playwright auth tests
+
+**Not yet verified (needs a machine with network access and your Supabase project)**
+- Nothing has been run: install, typecheck, lint, Vitest, pgTAP, Playwright, and `supabase db push`.
+- `supabase db push` has not been applied to the hosted project.
+- Email confirmation must be switched off in the Dashboard.
+- A test therapist must be created with the SQL snippet in the README.
+
+**Known risks and limits**
+- Hosted Supabase may reject sign-ups on reserved or non-resolving email domains (`example.com`, `.test`). If so, change the e2e domain now and the seed domain in M2.
+- The e2e sign-up test creates real users in the hosted project each run.
+- `input`, `label`, `card`, `alert` are hand-written stand-ins for the shadcn versions.
+- Therapist visibility of client profiles is deferred to M3 (see DECISIONS).

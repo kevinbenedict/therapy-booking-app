@@ -1,0 +1,1770 @@
+diff --git a/.env.example b/.env.example
+index ea61b25..1c06e0b 100644
+--- a/.env.example
++++ b/.env.example
+@@ -1,12 +1,24 @@
+ # Copy to .env.local and fill in. Never commit real values.
+ 
+-# Supabase (local CLI default URL shown; anon key comes from `npx supabase status`)
+-VITE_SUPABASE_URL=http://127.0.0.1:54321
++# Project URL, for example https://abcdefghijkl.supabase.co
++# Dashboard: Connect dialog (or Settings > API). Just the origin, no /rest/v1 or other path.
++# For a local Supabase CLI stack use http://127.0.0.1:54321
++VITE_SUPABASE_URL=
++
++# Publishable key (starts with sb_publishable_). The legacy "anon" key also works.
++# Dashboard: Settings > API Keys. Safe to ship in the browser bundle.
+ VITE_SUPABASE_ANON_KEY=
+ 
+ # 'true' shows the simulate-time control (demo builds only)
+ VITE_DEMO_MODE=true
+ 
+-# Used ONLY by scripts/seed.ts, run locally by the owner. Never read by front-end code.
+-# Do not prefix with VITE_ (that would expose it in the browser bundle).
++# Secret key (starts with sb_secret_). The legacy "service_role" key also works.
++# Dashboard: Settings > API Keys. Used ONLY by scripts/seed.ts, run locally by the owner.
++# Never prefix with VITE_ (that would put it in the browser bundle) and never set it on the host.
+ SUPABASE_SERVICE_ROLE_KEY=
++
++# Optional, used only by the Playwright auth tests:
++# a therapist account you created (see README) and a domain for throwaway sign-ups.
++E2E_THERAPIST_EMAIL=
++E2E_THERAPIST_PASSWORD=
++E2E_EMAIL_DOMAIN=mailinator.com
+diff --git a/README.md b/README.md
+index e56bf82..10741f9 100644
+--- a/README.md
++++ b/README.md
+@@ -18,6 +18,29 @@ npx shadcn@latest add input label textarea card badge calendar popover sonner sk
+ ```
+ Generated files land in `src/components/ui`. After adding, localize any built-in English text (see `AGENTS.md`).
+ 
++## Supabase hosted project (M1 onwards)
++1. **Environment values** (copy into `.env.local`; see `.env.example` for comments):
++   - `VITE_SUPABASE_URL`: the Project URL, like `https://<project-ref>.supabase.co` (Dashboard: Connect dialog, or Settings > API). Origin only, no path.
++   - `VITE_SUPABASE_ANON_KEY`: the **publishable key** (`sb_publishable_...`) from Settings > API Keys. The legacy `anon` key also works. This one is safe in the browser.
++   - `SUPABASE_SERVICE_ROLE_KEY`: the **secret key** (`sb_secret_...`) from Settings > API Keys (or the legacy `service_role` key). Used only by the seed script in M2. Never put it in a `VITE_` variable, in the repo, or in the hosting environment.
++   - Older projects may show a "Create new API keys" button; creating them does not break the legacy keys.
++2. **Turn off email confirmation** (Dashboard: Authentication, Sign In / Providers, Email, disable "Confirm email"). While it is on, sign-up shows an error because no session is returned.
++3. **Apply the migrations:**
++   ```bash
++   npx supabase login
++   npx supabase link --project-ref <project-ref>
++   npx supabase db push
++   ```
++4. **Create a test therapist** (therapists cannot be created from the app): sign up in the app, then run in the Dashboard SQL editor:
++   ```sql
++   update public.profiles set role = 'therapist'
++   where id = (select id from auth.users where email = 'the-email-you-signed-up-with');
++   ```
++   Put that email and password in `E2E_THERAPIST_EMAIL` / `E2E_THERAPIST_PASSWORD` if you want the therapist e2e test to run.
++5. **Database tests (pgTAP)** run against a local stack: `npx supabase start` (needs Docker), then `npm run test:db`. If your CLI supports `npm run test:db -- --linked`, it can run against the linked project; prefer local so tests never touch hosted data.
++
++Note: hosted Supabase may reject throwaway addresses on reserved domains such as `example.com` or `.test` at sign-up. The e2e sign-up test uses `E2E_EMAIL_DOMAIN` (default `mailinator.com`). The M2 seed uses `@demo.test` emails; if the hosted project rejects them, change the domain.
++
+ ## Supabase (local)
+ Requires Docker.
+ ```bash
+diff --git a/docs/DECISIONS.md b/docs/DECISIONS.md
+index 7116e27..927b30e 100644
+--- a/docs/DECISIONS.md
++++ b/docs/DECISIONS.md
+@@ -16,3 +16,13 @@ One line per decision: what, why.
+ - M0: Added `@testing-library/dom` (peer of Testing Library 16) and `@types/node` (for the `@/` alias in `vite.config.ts`).
+ - M0: Theme tokens translated from the original palette: background `#F2F6F5`, foreground `#12322F`, primary `#2F7F79`.
+ - M0: jsdom stubs (ResizeObserver, matchMedia, pointer capture, scrollIntoView) added to `src/test/setup.ts` for Radix, calendar and toast tests.
++- M1: Hosted Supabase project. `VITE_SUPABASE_ANON_KEY` holds the publishable key (`sb_publishable_...`) and `SUPABASE_SERVICE_ROLE_KEY` holds the secret key (`sb_secret_...`); the variable names are kept to match the spec, and the legacy anon/service_role keys also work.
++- M1: Explicit grants on `profiles` (select for authenticated; update on `name` only; nothing for anon) instead of relying on project default grants. The role cannot be changed through the API because there is no update grant on that column.
++- M1: The spec's third profiles select policy (a therapist reading the clients on their own appointments) is deferred to M3, because `appointments` does not exist yet. Until then a therapist sees only therapist profiles.
++- M1: Sign-up trigger falls back to the email's local part (then `Pengguna`) when no name is sent.
++- M1: Client-side password minimum is 8 characters (Supabase's own default minimum is lower).
++- M1: Auth state is driven only by `onAuthStateChange` (INITIAL_SESSION covers the first load); profile fetching is deferred with `setTimeout(0)` to avoid the known Supabase deadlock when calling the client inside that callback.
++- M1: If sign-up returns no session, the UI shows a `confirmationRequired` message (email confirmation is still on in the Supabase project).
++- M1: `input`, `label`, `card` and `alert` in `src/components/ui` are hand-written stand-ins (no CLI access). `label` is a plain `<label>` with no Radix. Replace with `npx shadcn@latest add <name> --overwrite` and re-apply 44px heights.
++- M1: Removed the M0 hello-world home page; `/` now redirects by role (or to /login).
++- M1: Role routing uses nested route trees `/app/*` and `/therapist/*`, each guarded by `RequireRole`, with a not-found child so wrong-role visitors are redirected before any child renders.
+diff --git a/docs/PROGRESS.md b/docs/PROGRESS.md
+index 95b5063..dde182b 100644
+--- a/docs/PROGRESS.md
++++ b/docs/PROGRESS.md
+@@ -20,3 +20,24 @@
+ 
+ **Known issues**
+ - None known yet.
++
++## M1: Auth and RBAC
++
++**Built**
++- Migration `20261208000000_m1_profiles_auth.sql`: `app_role` enum, `profiles`, RLS and explicit grants, `current_app_role()`, sign-up trigger (always `client`)
++- pgTAP tests `supabase/tests/001_profiles_rls.test.sql` (20 assertions: sign-up role, role-escalation block, read/update/insert/delete rules, anon denied)
++- Login and signup pages (email and password, Indonesian text, validation, error mapping), logout, session handling via `AuthProvider`
++- Role guards (`RequireRole`, `PublicOnly`, `RootRedirect`) and two route trees with placeholder homes
++- Unit and component tests (routes and redirects, forms, validation, error mapping, `AuthProvider` state machine); Playwright auth tests
++
++**Not yet verified (needs a machine with network access and your Supabase project)**
++- Nothing has been run: install, typecheck, lint, Vitest, pgTAP, Playwright, and `supabase db push`.
++- `supabase db push` has not been applied to the hosted project.
++- Email confirmation must be switched off in the Dashboard.
++- A test therapist must be created with the SQL snippet in the README.
++
++**Known risks and limits**
++- Hosted Supabase may reject sign-ups on reserved or non-resolving email domains (`example.com`, `.test`). If so, change the e2e domain now and the seed domain in M2.
++- The e2e sign-up test creates real users in the hosted project each run.
++- `input`, `label`, `card`, `alert` are hand-written stand-ins for the shadcn versions.
++- Therapist visibility of client profiles is deferred to M3 (see DECISIONS).
+diff --git a/e2e/auth.spec.ts b/e2e/auth.spec.ts
+new file mode 100644
+index 0000000..976e517
+--- /dev/null
++++ b/e2e/auth.spec.ts
+@@ -0,0 +1,48 @@
++import { expect, test } from '@playwright/test';
++import { id } from '../src/i18n/id';
++
++const supabaseConfigured = Boolean(process.env.VITE_SUPABASE_URL && process.env.VITE_SUPABASE_ANON_KEY);
++const therapistEmail = process.env.E2E_THERAPIST_EMAIL;
++const therapistPassword = process.env.E2E_THERAPIST_PASSWORD;
++const emailDomain = process.env.E2E_EMAIL_DOMAIN ?? 'mailinator.com';
++
++test('signed-out visitors are sent to the login page', async ({ page }) => {
++  for (const path of ['/', '/app', '/therapist']) {
++    await page.goto(path);
++    await expect(page).toHaveURL(/\/login$/);
++    await expect(page.getByRole('heading', { level: 1, name: id.auth.loginTitle })).toBeVisible();
++  }
++});
++
++test('a new client can sign up, is kept out of therapist routes, and can log out', async ({ page }, testInfo) => {
++  test.skip(!supabaseConfigured, 'Supabase env vars are not set (.env.local)');
++  const email = `e2e-${testInfo.project.name}-${Date.now()}@${emailDomain}`;
++
++  await page.goto('/signup');
++  await page.getByLabel(id.auth.name, { exact: true }).fill('Klien Uji');
++  await page.getByLabel(id.auth.email, { exact: true }).fill(email);
++  await page.getByLabel(id.auth.password, { exact: true }).fill('password-uji-123');
++  await page.getByRole('button', { name: id.auth.signup }).click();
++
++  await expect(page).toHaveURL(/\/app$/);
++  await expect(page.getByRole('heading', { name: id.clientHome.title })).toBeVisible();
++
++  await page.goto('/therapist');
++  await expect(page).toHaveURL(/\/app$/);
++
++  await page.getByRole('button', { name: id.auth.logout }).click();
++  await expect(page).toHaveURL(/\/login$/);
++});
++
++test('a therapist account lands on the therapist home and is kept out of client routes', async ({ page }) => {
++  test.skip(!supabaseConfigured || !therapistEmail || !therapistPassword, 'No test therapist configured');
++
++  await page.goto('/login');
++  await page.getByLabel(id.auth.email, { exact: true }).fill(therapistEmail ?? '');
++  await page.getByLabel(id.auth.password, { exact: true }).fill(therapistPassword ?? '');
++  await page.getByRole('button', { name: id.auth.login }).click();
++
++  await expect(page).toHaveURL(/\/therapist$/);
++  await page.goto('/app');
++  await expect(page).toHaveURL(/\/therapist$/);
++});
+diff --git a/e2e/smoke.spec.ts b/e2e/smoke.spec.ts
+index d3555d8..4fa3b8b 100644
+--- a/e2e/smoke.spec.ts
++++ b/e2e/smoke.spec.ts
+@@ -1,11 +1,6 @@
+ import { expect, test } from '@playwright/test';
+ import { id } from '../src/i18n/id';
+ 
+-test('home page loads', async ({ page }) => {
+-  await page.goto('/');
+-  await expect(page.getByRole('heading', { level: 1, name: id.appName })).toBeVisible();
+-});
+-
+ // Opening a deep link directly proves the SPA fallback works (also run against the deployed URL).
+ test('deep link /health loads directly', async ({ page }) => {
+   await page.goto('/health');
+diff --git a/package.json b/package.json
+index e9b10a7..8db6e97 100644
+--- a/package.json
++++ b/package.json
+@@ -3,7 +3,9 @@
+   "private": true,
+   "version": "0.0.0",
+   "type": "module",
+-  "engines": { "node": ">=20" },
++  "engines": {
++    "node": ">=20"
++  },
+   "scripts": {
+     "dev": "vite",
+     "build": "tsc --noEmit && vite build",
+@@ -39,6 +41,7 @@
+     "@testing-library/dom": "^10.4.0",
+     "@testing-library/jest-dom": "^6.6.0",
+     "@testing-library/react": "^16.1.0",
++    "@testing-library/user-event": "^14.5.2",
+     "@types/node": "^22.9.0",
+     "@types/react": "^19.0.0",
+     "@types/react-dom": "^19.0.0",
+diff --git a/playwright.config.ts b/playwright.config.ts
+index 9f039ae..bd4ddad 100644
+--- a/playwright.config.ts
++++ b/playwright.config.ts
+@@ -1,5 +1,12 @@
+ import { defineConfig, devices } from '@playwright/test';
+ 
++// Load .env.local so tests can read Supabase and E2E settings (the dev server loads it itself).
++try {
++  process.loadEnvFile('.env.local');
++} catch {
++  // No local env file; tests that need Supabase will skip.
++}
++
+ export default defineConfig({
+   testDir: './e2e',
+   fullyParallel: true,
+diff --git a/src/app/AppRoutes.test.tsx b/src/app/AppRoutes.test.tsx
+index a9bd959..51041c6 100644
+--- a/src/app/AppRoutes.test.tsx
++++ b/src/app/AppRoutes.test.tsx
+@@ -1,30 +1,112 @@
+ import { render, screen } from '@testing-library/react';
+ import { MemoryRouter } from 'react-router-dom';
+-import { describe, expect, it } from 'vitest';
++import { describe, expect, it, vi } from 'vitest';
++import { AuthContext } from '@/features/auth/auth-context';
++import type { AuthState } from '@/features/auth/types';
+ import { id } from '../i18n/id';
+ import { AppRoutes } from './AppRoutes';
+ 
+-function renderAt(path: string) {
++// The real api module talks to Supabase; the routes only need the logout button's import to resolve.
++vi.mock('@/features/auth/api', () => ({
++  signInWithPassword: vi.fn(),
++  signUpWithPassword: vi.fn(),
++  signOut: vi.fn(),
++  fetchProfile: vi.fn(),
++}));
++
++const signedOut: AuthState = { status: 'signedOut' };
++const client: AuthState = {
++  status: 'signedIn',
++  userId: 'c1',
++  profile: { id: 'c1', role: 'client', name: 'Sari' },
++};
++const therapist: AuthState = {
++  status: 'signedIn',
++  userId: 't1',
++  profile: { id: 't1', role: 'therapist', name: 'Dewi' },
++};
++
++function renderAt(path: string, auth: AuthState) {
+   return render(
+-    <MemoryRouter initialEntries={[path]}>
+-      <AppRoutes />
+-    </MemoryRouter>,
++    <AuthContext.Provider value={auth}>
++      <MemoryRouter initialEntries={[path]}>
++        <AppRoutes />
++      </MemoryRouter>
++    </AuthContext.Provider>,
+   );
+ }
+ 
+-describe('AppRoutes', () => {
+-  it('shows the home page at /', () => {
+-    renderAt('/');
+-    expect(screen.getByRole('heading', { level: 1, name: id.appName })).toBeInTheDocument();
+-  });
++const loginHeading = () => screen.getByRole('heading', { level: 1, name: id.auth.loginTitle });
+ 
+-  it('shows the health status at /health', () => {
+-    renderAt('/health');
++describe('public routes', () => {
++  it('shows the health status without signing in', () => {
++    renderAt('/health', signedOut);
+     expect(screen.getByTestId('health-status')).toHaveTextContent(id.health.running);
+   });
+ 
+   it('shows a not-found page for unknown routes', () => {
+-    renderAt('/tidak-ada');
++    renderAt('/tidak-ada', signedOut);
++    expect(screen.getByRole('heading', { name: id.notFound.title })).toBeInTheDocument();
++  });
++});
++
++describe('signed-out visitors', () => {
++  it.each(['/', '/app', '/therapist', '/therapist/anything'])('are sent from %s to login', (path) => {
++    renderAt(path, signedOut);
++    expect(loginHeading()).toBeInTheDocument();
++  });
++
++  it('can open the signup page', () => {
++    renderAt('/signup', signedOut);
++    expect(screen.getByRole('heading', { level: 1, name: id.auth.signupTitle })).toBeInTheDocument();
++  });
++});
++
++describe('client', () => {
++  it('lands on the client home from /', () => {
++    renderAt('/', client);
++    expect(screen.getByRole('heading', { name: id.clientHome.title })).toBeInTheDocument();
++    expect(screen.getByTestId('greeting')).toHaveTextContent('Sari');
++  });
++
++  it.each(['/therapist', '/therapist/anything'])('is redirected from %s to the client home', (path) => {
++    renderAt(path, client);
++    expect(screen.getByRole('heading', { name: id.clientHome.title })).toBeInTheDocument();
++  });
++
++  it.each(['/login', '/signup'])('is redirected from %s to the client home', (path) => {
++    renderAt(path, client);
++    expect(screen.getByRole('heading', { name: id.clientHome.title })).toBeInTheDocument();
++  });
++
++  it('sees not-found for an unknown route under /app', () => {
++    renderAt('/app/anything', client);
+     expect(screen.getByRole('heading', { name: id.notFound.title })).toBeInTheDocument();
+   });
+ });
++
++describe('therapist', () => {
++  it('lands on the therapist home from /', () => {
++    renderAt('/', therapist);
++    expect(screen.getByRole('heading', { name: id.therapistHome.title })).toBeInTheDocument();
++    expect(screen.getByTestId('greeting')).toHaveTextContent('Dewi');
++  });
++
++  it.each(['/app', '/app/anything', '/login'])('is redirected from %s to the therapist home', (path) => {
++    renderAt(path, therapist);
++    expect(screen.getByRole('heading', { name: id.therapistHome.title })).toBeInTheDocument();
++  });
++});
++
++describe('transient states', () => {
++  it('shows a loading indicator while the session is being restored', () => {
++    renderAt('/app', { status: 'loading' });
++    expect(screen.getByRole('status')).toHaveTextContent(id.common.loading);
++  });
++
++  it('shows a profile error with a logout button when the profile cannot be loaded', () => {
++    renderAt('/app', { status: 'error' });
++    expect(screen.getByRole('heading', { name: id.profileError.title })).toBeInTheDocument();
++    expect(screen.getByRole('button', { name: id.auth.logout })).toBeInTheDocument();
++  });
++});
+diff --git a/src/app/AppRoutes.tsx b/src/app/AppRoutes.tsx
+index ec83a6f..6d9fb58 100644
+--- a/src/app/AppRoutes.tsx
++++ b/src/app/AppRoutes.tsx
+@@ -1,14 +1,35 @@
+ import { Route, Routes } from 'react-router-dom';
++import { LoginPage } from '@/features/auth/LoginPage';
++import { SignupPage } from '@/features/auth/SignupPage';
++import { ClientHomePage } from './ClientHomePage';
+ import { HealthPage } from './HealthPage';
+-import { HomePage } from './HomePage';
+ import { NotFoundPage } from './NotFoundPage';
++import { PublicOnly, RequireRole, RootRedirect } from './guards';
++import { TherapistHomePage } from './TherapistHomePage';
+ 
+-// Role-based route trees (/app/* for clients, /therapist/* for therapists) arrive in M1.
++// Role trees: /app/* is for clients, /therapist/* for therapists. A wrong-role visitor is
++// redirected to their own home by <RequireRole> before any nested route (even an unknown one) renders.
+ export function AppRoutes() {
+   return (
+     <Routes>
+-      <Route path="/" element={<HomePage />} />
++      <Route path="/" element={<RootRedirect />} />
+       <Route path="/health" element={<HealthPage />} />
++
++      <Route element={<PublicOnly />}>
++        <Route path="/login" element={<LoginPage />} />
++        <Route path="/signup" element={<SignupPage />} />
++      </Route>
++
++      <Route path="/app" element={<RequireRole role="client" />}>
++        <Route index element={<ClientHomePage />} />
++        <Route path="*" element={<NotFoundPage />} />
++      </Route>
++
++      <Route path="/therapist" element={<RequireRole role="therapist" />}>
++        <Route index element={<TherapistHomePage />} />
++        <Route path="*" element={<NotFoundPage />} />
++      </Route>
++
+       <Route path="*" element={<NotFoundPage />} />
+     </Routes>
+   );
+diff --git a/src/app/ClientHomePage.tsx b/src/app/ClientHomePage.tsx
+new file mode 100644
+index 0000000..99e3e01
+--- /dev/null
++++ b/src/app/ClientHomePage.tsx
+@@ -0,0 +1,17 @@
++import { LogoutButton } from '@/features/auth/LogoutButton';
++import { useAuth } from '@/features/auth/useAuth';
++import { id } from '../i18n/id';
++
++// Placeholder. The booking flow arrives in M3.
++export function ClientHomePage() {
++  const auth = useAuth();
++  const name = auth.status === 'signedIn' ? auth.profile.name : '';
++  return (
++    <main className="mx-auto flex min-h-dvh max-w-md flex-col justify-center gap-5 px-6 py-10">
++      <h1 className="text-2xl font-semibold">{id.clientHome.title}</h1>
++      <p data-testid="greeting">{id.clientHome.greeting(name)}</p>
++      <p className="text-muted-foreground">{id.clientHome.placeholder}</p>
++      <LogoutButton />
++    </main>
++  );
++}
+diff --git a/src/app/HomePage.tsx b/src/app/HomePage.tsx
+deleted file mode 100644
+index f2a0a34..0000000
+--- a/src/app/HomePage.tsx
++++ /dev/null
+@@ -1,15 +0,0 @@
+-import { Link } from 'react-router-dom';
+-import { Button } from '@/components/ui/button';
+-import { id } from '../i18n/id';
+-
+-export function HomePage() {
+-  return (
+-    <main className="mx-auto flex min-h-dvh max-w-md flex-col justify-center gap-6 px-6 py-10">
+-      <h1 className="text-3xl font-semibold">{id.appName}</h1>
+-      <p className="text-base leading-relaxed text-muted-foreground">{id.home.subtitle}</p>
+-      <Button asChild size="lg" className="w-fit">
+-        <Link to="/health">{id.home.checkStatus}</Link>
+-      </Button>
+-    </main>
+-  );
+-}
+diff --git a/src/app/LoadingScreen.tsx b/src/app/LoadingScreen.tsx
+new file mode 100644
+index 0000000..220e90b
+--- /dev/null
++++ b/src/app/LoadingScreen.tsx
+@@ -0,0 +1,13 @@
++import { LoaderCircle } from 'lucide-react';
++import { id } from '../i18n/id';
++
++export function LoadingScreen() {
++  return (
++    <main className="mx-auto flex min-h-dvh max-w-md items-center justify-center gap-2 px-6">
++      <p role="status" className="flex items-center gap-2 text-muted-foreground">
++        <LoaderCircle aria-hidden="true" className="size-5 animate-spin" />
++        {id.common.loading}
++      </p>
++    </main>
++  );
++}
+diff --git a/src/app/ProfileErrorScreen.tsx b/src/app/ProfileErrorScreen.tsx
+new file mode 100644
+index 0000000..db63d2a
+--- /dev/null
++++ b/src/app/ProfileErrorScreen.tsx
+@@ -0,0 +1,12 @@
++import { LogoutButton } from '@/features/auth/LogoutButton';
++import { id } from '../i18n/id';
++
++export function ProfileErrorScreen() {
++  return (
++    <main className="mx-auto flex min-h-dvh max-w-md flex-col justify-center gap-5 px-6 py-10">
++      <h1 className="text-2xl font-semibold">{id.profileError.title}</h1>
++      <p className="text-muted-foreground">{id.profileError.body}</p>
++      <LogoutButton />
++    </main>
++  );
++}
+diff --git a/src/app/TherapistHomePage.tsx b/src/app/TherapistHomePage.tsx
+new file mode 100644
+index 0000000..ae9f3c1
+--- /dev/null
++++ b/src/app/TherapistHomePage.tsx
+@@ -0,0 +1,17 @@
++import { LogoutButton } from '@/features/auth/LogoutButton';
++import { useAuth } from '@/features/auth/useAuth';
++import { id } from '../i18n/id';
++
++// Placeholder. Profile, availability and appointments arrive in M2 and M4.
++export function TherapistHomePage() {
++  const auth = useAuth();
++  const name = auth.status === 'signedIn' ? auth.profile.name : '';
++  return (
++    <main className="mx-auto flex min-h-dvh max-w-md flex-col justify-center gap-5 px-6 py-10">
++      <h1 className="text-2xl font-semibold">{id.therapistHome.title}</h1>
++      <p data-testid="greeting">{id.therapistHome.greeting(name)}</p>
++      <p className="text-muted-foreground">{id.therapistHome.placeholder}</p>
++      <LogoutButton />
++    </main>
++  );
++}
+diff --git a/src/app/guards.tsx b/src/app/guards.tsx
+new file mode 100644
+index 0000000..7db04c6
+--- /dev/null
++++ b/src/app/guards.tsx
+@@ -0,0 +1,36 @@
++import { Navigate, Outlet } from 'react-router-dom';
++import { roleHome } from '@/features/auth/roles';
++import type { AppRole } from '@/features/auth/types';
++import { useAuth } from '@/features/auth/useAuth';
++import { LoadingScreen } from './LoadingScreen';
++import { ProfileErrorScreen } from './ProfileErrorScreen';
++
++// UI routing only. The database (RLS) is the real gatekeeper for every rule.
++
++/** Only signed-in users with this role may see the nested routes. */
++export function RequireRole({ role }: { role: AppRole }) {
++  const auth = useAuth();
++  if (auth.status === 'loading') return <LoadingScreen />;
++  if (auth.status === 'signedOut') return <Navigate to="/login" replace />;
++  if (auth.status === 'error') return <ProfileErrorScreen />;
++  if (auth.profile.role !== role) return <Navigate to={roleHome(auth.profile.role)} replace />;
++  return <Outlet />;
++}
++
++/** Login and signup: signed-in users go to their own home instead. */
++export function PublicOnly() {
++  const auth = useAuth();
++  if (auth.status === 'loading') return <LoadingScreen />;
++  if (auth.status === 'error') return <ProfileErrorScreen />;
++  if (auth.status === 'signedIn') return <Navigate to={roleHome(auth.profile.role)} replace />;
++  return <Outlet />;
++}
++
++/** `/` sends everyone to the right place. */
++export function RootRedirect() {
++  const auth = useAuth();
++  if (auth.status === 'loading') return <LoadingScreen />;
++  if (auth.status === 'error') return <ProfileErrorScreen />;
++  if (auth.status === 'signedIn') return <Navigate to={roleHome(auth.profile.role)} replace />;
++  return <Navigate to="/login" replace />;
++}
+diff --git a/src/components/ui/alert.tsx b/src/components/ui/alert.tsx
+new file mode 100644
+index 0000000..1afbe96
+--- /dev/null
++++ b/src/components/ui/alert.tsx
+@@ -0,0 +1,28 @@
++// Hand-written stand-in for shadcn's Alert. Replace via `npx shadcn@latest add alert --overwrite`.
++import { cva, type VariantProps } from 'class-variance-authority';
++import * as React from 'react';
++import { cn } from '@/lib/utils';
++
++const alertVariants = cva('relative w-full rounded-lg border px-4 py-3 text-sm', {
++  variants: {
++    variant: {
++      default: 'bg-card text-card-foreground',
++      destructive: 'border-destructive/40 bg-destructive/5 text-destructive',
++    },
++  },
++  defaultVariants: { variant: 'default' },
++});
++
++function Alert({
++  className,
++  variant,
++  ...props
++}: React.ComponentProps<'div'> & VariantProps<typeof alertVariants>) {
++  return <div data-slot="alert" role="alert" className={cn(alertVariants({ variant }), className)} {...props} />;
++}
++
++function AlertDescription({ className, ...props }: React.ComponentProps<'div'>) {
++  return <div data-slot="alert-description" className={cn('text-sm', className)} {...props} />;
++}
++
++export { Alert, AlertDescription };
+diff --git a/src/components/ui/card.tsx b/src/components/ui/card.tsx
+new file mode 100644
+index 0000000..8b9b05c
+--- /dev/null
++++ b/src/components/ui/card.tsx
+@@ -0,0 +1,31 @@
++// Hand-written stand-in for shadcn's Card. Replace via `npx shadcn@latest add card --overwrite`.
++import * as React from 'react';
++import { cn } from '@/lib/utils';
++
++function Card({ className, ...props }: React.ComponentProps<'div'>) {
++  return (
++    <div
++      data-slot="card"
++      className={cn('flex flex-col gap-6 rounded-xl border bg-card py-6 text-card-foreground shadow-sm', className)}
++      {...props}
++    />
++  );
++}
++
++function CardHeader({ className, ...props }: React.ComponentProps<'div'>) {
++  return <div data-slot="card-header" className={cn('grid gap-2 px-6', className)} {...props} />;
++}
++
++function CardDescription({ className, ...props }: React.ComponentProps<'p'>) {
++  return <p data-slot="card-description" className={cn('text-sm text-muted-foreground', className)} {...props} />;
++}
++
++function CardContent({ className, ...props }: React.ComponentProps<'div'>) {
++  return <div data-slot="card-content" className={cn('px-6', className)} {...props} />;
++}
++
++function CardFooter({ className, ...props }: React.ComponentProps<'div'>) {
++  return <div data-slot="card-footer" className={cn('flex items-center px-6', className)} {...props} />;
++}
++
++export { Card, CardContent, CardDescription, CardFooter, CardHeader };
+diff --git a/src/components/ui/input.tsx b/src/components/ui/input.tsx
+new file mode 100644
+index 0000000..19e7a38
+--- /dev/null
++++ b/src/components/ui/input.tsx
+@@ -0,0 +1,20 @@
++// Hand-written stand-in for shadcn's Input. Replace via `npx shadcn@latest add input --overwrite`,
++// then re-apply the 44px height (h-11) and log it in docs/DECISIONS.md.
++import * as React from 'react';
++import { cn } from '@/lib/utils';
++
++function Input({ className, type, ...props }: React.ComponentProps<'input'>) {
++  return (
++    <input
++      type={type}
++      data-slot="input"
++      className={cn(
++        'flex h-11 w-full min-w-0 rounded-md border border-input bg-card px-3 py-1 text-base shadow-xs transition-[color,box-shadow] outline-none placeholder:text-muted-foreground focus-visible:ring-[3px] focus-visible:ring-ring/50 disabled:cursor-not-allowed disabled:opacity-50 aria-invalid:border-destructive aria-invalid:ring-destructive/20 md:text-sm',
++        className,
++      )}
++      {...props}
++    />
++  );
++}
++
++export { Input };
+diff --git a/src/components/ui/label.tsx b/src/components/ui/label.tsx
+new file mode 100644
+index 0000000..6f4fb75
+--- /dev/null
++++ b/src/components/ui/label.tsx
+@@ -0,0 +1,16 @@
++// Hand-written stand-in for shadcn's Label (a plain <label>, no Radix dependency).
++// Replace via `npx shadcn@latest add label --overwrite` if you prefer the official one.
++import * as React from 'react';
++import { cn } from '@/lib/utils';
++
++function Label({ className, ...props }: React.ComponentProps<'label'>) {
++  return (
++    <label
++      data-slot="label"
++      className={cn('flex items-center gap-2 text-sm leading-none font-medium select-none', className)}
++      {...props}
++    />
++  );
++}
++
++export { Label };
+diff --git a/src/features/auth/AuthLayout.tsx b/src/features/auth/AuthLayout.tsx
+new file mode 100644
+index 0000000..845b2db
+--- /dev/null
++++ b/src/features/auth/AuthLayout.tsx
+@@ -0,0 +1,29 @@
++import type { ReactNode } from 'react';
++import { Card, CardContent, CardDescription, CardFooter, CardHeader } from '@/components/ui/card';
++import { id } from '../../i18n/id';
++
++export function AuthLayout({
++  title,
++  description,
++  footer,
++  children,
++}: {
++  title: string;
++  description: string;
++  footer: ReactNode;
++  children: ReactNode;
++}) {
++  return (
++    <main className="mx-auto flex min-h-dvh max-w-md flex-col justify-center px-4 py-10">
++      <p className="mb-6 text-center text-sm font-medium text-muted-foreground">{id.appName}</p>
++      <Card>
++        <CardHeader>
++          <h1 className="text-2xl font-semibold">{title}</h1>
++          <CardDescription>{description}</CardDescription>
++        </CardHeader>
++        <CardContent>{children}</CardContent>
++        <CardFooter className="gap-1 text-sm text-muted-foreground">{footer}</CardFooter>
++      </Card>
++    </main>
++  );
++}
+diff --git a/src/features/auth/AuthProvider.test.tsx b/src/features/auth/AuthProvider.test.tsx
+new file mode 100644
+index 0000000..059185b
+--- /dev/null
++++ b/src/features/auth/AuthProvider.test.tsx
+@@ -0,0 +1,128 @@
++import { act, render, screen, waitFor } from '@testing-library/react';
++import { beforeEach, describe, expect, it, vi } from 'vitest';
++import { fetchProfile } from './api';
++import { AuthProvider } from './AuthProvider';
++import { useAuth } from './useAuth';
++
++type Session = { user: { id: string } } | null;
++type Listener = (event: string, session: Session) => void;
++
++const mocks = vi.hoisted(() => ({
++  listener: null as Listener | null,
++  unsubscribe: vi.fn(),
++}));
++
++vi.mock('@/lib/supabase', () => ({
++  supabase: {
++    auth: {
++      onAuthStateChange: (callback: Listener) => {
++        mocks.listener = callback;
++        return { data: { subscription: { unsubscribe: mocks.unsubscribe } } };
++      },
++    },
++  },
++}));
++
++vi.mock('./api', () => ({ fetchProfile: vi.fn() }));
++
++function Probe() {
++  const auth = useAuth();
++  return <p data-testid="state">{auth.status === 'signedIn' ? `signedIn:${auth.profile.role}` : auth.status}</p>;
++}
++
++function emit(event: string, session: Session) {
++  act(() => {
++    mocks.listener?.(event, session);
++  });
++}
++
++const state = () => screen.getByTestId('state');
++const sessionFor = (userId: string): Session => ({ user: { id: userId } });
++
++beforeEach(() => {
++  mocks.listener = null;
++  mocks.unsubscribe.mockReset();
++  vi.mocked(fetchProfile).mockReset();
++});
++
++describe('AuthProvider', () => {
++  it('starts in the loading state', () => {
++    render(
++      <AuthProvider>
++        <Probe />
++      </AuthProvider>,
++    );
++    expect(state()).toHaveTextContent('loading');
++  });
++
++  it('becomes signedOut when there is no session', async () => {
++    render(
++      <AuthProvider>
++        <Probe />
++      </AuthProvider>,
++    );
++    emit('INITIAL_SESSION', null);
++    await waitFor(() => expect(state()).toHaveTextContent('signedOut'));
++  });
++
++  it('loads the profile and exposes the role when there is a session', async () => {
++    vi.mocked(fetchProfile).mockResolvedValue({ id: 'u1', role: 'therapist', name: 'Dewi' });
++    render(
++      <AuthProvider>
++        <Probe />
++      </AuthProvider>,
++    );
++    emit('INITIAL_SESSION', sessionFor('u1'));
++    await waitFor(() => expect(state()).toHaveTextContent('signedIn:therapist'));
++    expect(fetchProfile).toHaveBeenCalledWith('u1');
++  });
++
++  it('goes to the error state when the profile cannot be loaded', async () => {
++    vi.mocked(fetchProfile).mockResolvedValue(null);
++    render(
++      <AuthProvider>
++        <Probe />
++      </AuthProvider>,
++    );
++    emit('SIGNED_IN', sessionFor('u1'));
++    await waitFor(() => expect(state()).toHaveTextContent('error'));
++  });
++
++  it('does not refetch the profile for repeated events of the same user', async () => {
++    vi.mocked(fetchProfile).mockResolvedValue({ id: 'u1', role: 'client', name: 'Sari' });
++    render(
++      <AuthProvider>
++        <Probe />
++      </AuthProvider>,
++    );
++    emit('INITIAL_SESSION', sessionFor('u1'));
++    await waitFor(() => expect(state()).toHaveTextContent('signedIn:client'));
++    emit('SIGNED_IN', sessionFor('u1'));
++    emit('TOKEN_REFRESHED', sessionFor('u1'));
++    await new Promise((resolve) => setTimeout(resolve, 20));
++    expect(fetchProfile).toHaveBeenCalledTimes(1);
++  });
++
++  it('returns to signedOut after sign-out', async () => {
++    vi.mocked(fetchProfile).mockResolvedValue({ id: 'u1', role: 'client', name: 'Sari' });
++    render(
++      <AuthProvider>
++        <Probe />
++      </AuthProvider>,
++    );
++    emit('INITIAL_SESSION', sessionFor('u1'));
++    await waitFor(() => expect(state()).toHaveTextContent('signedIn:client'));
++    emit('SIGNED_OUT', null);
++    await waitFor(() => expect(state()).toHaveTextContent('signedOut'));
++  });
++
++  it('unsubscribes from auth events on unmount', () => {
++    const { unmount } = render(
++      <AuthProvider>
++        <Probe />
++      </AuthProvider>,
++    );
++    unmount();
++    expect(mocks.unsubscribe).toHaveBeenCalled();
++  });
++});
+diff --git a/src/features/auth/AuthProvider.tsx b/src/features/auth/AuthProvider.tsx
+new file mode 100644
+index 0000000..2d95b08
+--- /dev/null
++++ b/src/features/auth/AuthProvider.tsx
+@@ -0,0 +1,49 @@
++import { useEffect, useRef, useState, type ReactNode } from 'react';
++import { supabase } from '@/lib/supabase';
++import { fetchProfile } from './api';
++import { AuthContext } from './auth-context';
++import type { AuthState } from './types';
++
++export function AuthProvider({ children }: { children: ReactNode }) {
++  const [state, setState] = useState<AuthState>({ status: 'loading' });
++  const loadedUserId = useRef<string | null>(null);
++
++  useEffect(() => {
++    let active = true;
++
++    async function sync(userId: string | null) {
++      if (userId === null) {
++        loadedUserId.current = null;
++        if (active) setState({ status: 'signedOut' });
++        return;
++      }
++      // Same user (token refresh, tab focus): keep the current state.
++      if (loadedUserId.current === userId) return;
++
++      const profile = await fetchProfile(userId);
++      if (!active) return;
++      if (profile) {
++        loadedUserId.current = userId;
++        setState({ status: 'signedIn', userId, profile });
++      } else {
++        loadedUserId.current = null;
++        setState({ status: 'error' });
++      }
++    }
++
++    // INITIAL_SESSION fires on subscribe, so this also handles the first page load.
++    const { data } = supabase.auth.onAuthStateChange((_event, session) => {
++      // Defer: calling Supabase from inside this callback can deadlock the auth client.
++      setTimeout(() => {
++        void sync(session?.user.id ?? null);
++      }, 0);
++    });
++
++    return () => {
++      active = false;
++      data.subscription.unsubscribe();
++    };
++  }, []);
++
++  return <AuthContext.Provider value={state}>{children}</AuthContext.Provider>;
++}
+diff --git a/src/features/auth/FormField.tsx b/src/features/auth/FormField.tsx
+new file mode 100644
+index 0000000..40b2d11
+--- /dev/null
++++ b/src/features/auth/FormField.tsx
+@@ -0,0 +1,25 @@
++import type { ComponentProps } from 'react';
++import { Input } from '@/components/ui/input';
++import { Label } from '@/components/ui/label';
++
++type FormFieldProps = { id: string; label: string; error?: string } & Omit<ComponentProps<typeof Input>, 'id'>;
++
++export function FormField({ id, label, error, ...inputProps }: FormFieldProps) {
++  const errorId = `${id}-error`;
++  return (
++    <div className="grid gap-2">
++      <Label htmlFor={id}>{label}</Label>
++      <Input
++        id={id}
++        aria-invalid={error ? true : undefined}
++        aria-describedby={error ? errorId : undefined}
++        {...inputProps}
++      />
++      {error ? (
++        <p id={errorId} className="text-sm text-destructive">
++          {error}
++        </p>
++      ) : null}
++    </div>
++  );
++}
+diff --git a/src/features/auth/LoginPage.tsx b/src/features/auth/LoginPage.tsx
+new file mode 100644
+index 0000000..b70fc32
+--- /dev/null
++++ b/src/features/auth/LoginPage.tsx
+@@ -0,0 +1,80 @@
++import { useState, type FormEvent } from 'react';
++import { Link } from 'react-router-dom';
++import { Alert, AlertDescription } from '@/components/ui/alert';
++import { Button } from '@/components/ui/button';
++import { id } from '../../i18n/id';
++import { signInWithPassword } from './api';
++import { AuthLayout } from './AuthLayout';
++import { FormField } from './FormField';
++import { hasErrors, validateLogin, type FieldErrors } from './validation';
++
++export function LoginPage() {
++  const t = id.auth;
++  const [email, setEmail] = useState('');
++  const [password, setPassword] = useState('');
++  const [errors, setErrors] = useState<FieldErrors>({});
++  const [formError, setFormError] = useState<string | null>(null);
++  const [submitting, setSubmitting] = useState(false);
++
++  async function handleSubmit(event: FormEvent<HTMLFormElement>) {
++    event.preventDefault();
++    const found = validateLogin({ email, password });
++    setErrors(found);
++    setFormError(null);
++    if (hasErrors(found)) return;
++
++    setSubmitting(true);
++    const failure = await signInWithPassword(email.trim(), password);
++    if (failure) {
++      setFormError(t.errors[failure]);
++      setSubmitting(false);
++    }
++    // On success the auth listener updates the session and <PublicOnly> redirects by role.
++    // The button stays disabled until then to avoid a double submit.
++  }
++
++  return (
++    <AuthLayout
++      title={t.loginTitle}
++      description={t.loginSubtitle}
++      footer={
++        <>
++          <span>{t.noAccount}</span>
++          <Link to="/signup" className="font-medium text-primary underline underline-offset-4">
++            {t.signup}
++          </Link>
++        </>
++      }
++    >
++      <form onSubmit={handleSubmit} noValidate className="grid gap-4">
++        {formError ? (
++          <Alert variant="destructive">
++            <AlertDescription>{formError}</AlertDescription>
++          </Alert>
++        ) : null}
++        <FormField
++          id="login-email"
++          label={t.email}
++          type="email"
++          autoComplete="email"
++          inputMode="email"
++          value={email}
++          onChange={(e) => setEmail(e.target.value)}
++          {...(errors.email ? { error: errors.email } : {})}
++        />
++        <FormField
++          id="login-password"
++          label={t.password}
++          type="password"
++          autoComplete="current-password"
++          value={password}
++          onChange={(e) => setPassword(e.target.value)}
++          {...(errors.password ? { error: errors.password } : {})}
++        />
++        <Button type="submit" size="lg" disabled={submitting}>
++          {submitting ? t.submitting : t.login}
++        </Button>
++      </form>
++    </AuthLayout>
++  );
++}
+diff --git a/src/features/auth/LogoutButton.tsx b/src/features/auth/LogoutButton.tsx
+new file mode 100644
+index 0000000..21a4570
+--- /dev/null
++++ b/src/features/auth/LogoutButton.tsx
+@@ -0,0 +1,13 @@
++import { LogOut } from 'lucide-react';
++import { Button } from '@/components/ui/button';
++import { id } from '../../i18n/id';
++import { signOut } from './api';
++
++export function LogoutButton() {
++  return (
++    <Button variant="outline" className="w-fit" onClick={() => void signOut()}>
++      <LogOut aria-hidden="true" />
++      {id.auth.logout}
++    </Button>
++  );
++}
+diff --git a/src/features/auth/SignupPage.tsx b/src/features/auth/SignupPage.tsx
+new file mode 100644
+index 0000000..477dea0
+--- /dev/null
++++ b/src/features/auth/SignupPage.tsx
+@@ -0,0 +1,88 @@
++import { useState, type FormEvent } from 'react';
++import { Link } from 'react-router-dom';
++import { Alert, AlertDescription } from '@/components/ui/alert';
++import { Button } from '@/components/ui/button';
++import { id } from '../../i18n/id';
++import { signUpWithPassword } from './api';
++import { AuthLayout } from './AuthLayout';
++import { FormField } from './FormField';
++import { hasErrors, validateSignup, type FieldErrors } from './validation';
++
++export function SignupPage() {
++  const t = id.auth;
++  const [name, setName] = useState('');
++  const [email, setEmail] = useState('');
++  const [password, setPassword] = useState('');
++  const [errors, setErrors] = useState<FieldErrors>({});
++  const [formError, setFormError] = useState<string | null>(null);
++  const [submitting, setSubmitting] = useState(false);
++
++  async function handleSubmit(event: FormEvent<HTMLFormElement>) {
++    event.preventDefault();
++    const found = validateSignup({ name, email, password });
++    setErrors(found);
++    setFormError(null);
++    if (hasErrors(found)) return;
++
++    setSubmitting(true);
++    const failure = await signUpWithPassword({ name: name.trim(), email: email.trim(), password });
++    if (failure) {
++      setFormError(t.errors[failure]);
++      setSubmitting(false);
++    }
++    // On success the auth listener updates the session and <PublicOnly> redirects to the client home.
++  }
++
++  return (
++    <AuthLayout
++      title={t.signupTitle}
++      description={t.signupSubtitle}
++      footer={
++        <>
++          <span>{t.hasAccount}</span>
++          <Link to="/login" className="font-medium text-primary underline underline-offset-4">
++            {t.login}
++          </Link>
++        </>
++      }
++    >
++      <form onSubmit={handleSubmit} noValidate className="grid gap-4">
++        {formError ? (
++          <Alert variant="destructive">
++            <AlertDescription>{formError}</AlertDescription>
++          </Alert>
++        ) : null}
++        <FormField
++          id="signup-name"
++          label={t.name}
++          autoComplete="name"
++          value={name}
++          onChange={(e) => setName(e.target.value)}
++          {...(errors.name ? { error: errors.name } : {})}
++        />
++        <FormField
++          id="signup-email"
++          label={t.email}
++          type="email"
++          autoComplete="email"
++          inputMode="email"
++          value={email}
++          onChange={(e) => setEmail(e.target.value)}
++          {...(errors.email ? { error: errors.email } : {})}
++        />
++        <FormField
++          id="signup-password"
++          label={t.password}
++          type="password"
++          autoComplete="new-password"
++          value={password}
++          onChange={(e) => setPassword(e.target.value)}
++          {...(errors.password ? { error: errors.password } : {})}
++        />
++        <Button type="submit" size="lg" disabled={submitting}>
++          {submitting ? t.submitting : t.signup}
++        </Button>
++      </form>
++    </AuthLayout>
++  );
++}
+diff --git a/src/features/auth/api.ts b/src/features/auth/api.ts
+new file mode 100644
+index 0000000..2c5dd46
+--- /dev/null
++++ b/src/features/auth/api.ts
+@@ -0,0 +1,56 @@
++import { supabase } from '@/lib/supabase';
++import { mapAuthError, type AuthErrorKind } from './errors';
++import type { AppRole, Profile } from './types';
++
++// Returns null on success, or the kind of failure.
++export async function signInWithPassword(email: string, password: string): Promise<AuthErrorKind | null> {
++  try {
++    const { error } = await supabase.auth.signInWithPassword({ email, password });
++    return error ? mapAuthError(error) : null;
++  } catch {
++    return 'generic';
++  }
++}
++
++// Sign-up always creates a client; the database trigger ignores any role. Only `name` is sent as metadata.
++export async function signUpWithPassword(input: {
++  name: string;
++  email: string;
++  password: string;
++}): Promise<AuthErrorKind | null> {
++  try {
++    const { data, error } = await supabase.auth.signUp({
++      email: input.email,
++      password: input.password,
++      options: { data: { name: input.name } },
++    });
++    if (error) return mapAuthError(error);
++    // No session means Supabase still requires email confirmation (it must be switched off).
++    if (!data.session) return 'confirmationRequired';
++    return null;
++  } catch {
++    return 'generic';
++  }
++}
++
++export async function signOut(): Promise<void> {
++  await supabase.auth.signOut();
++}
++
++function isRole(value: unknown): value is AppRole {
++  return value === 'client' || value === 'therapist';
++}
++
++export async function fetchProfile(userId: string): Promise<Profile | null> {
++  try {
++    const { data, error } = await supabase
++      .from('profiles')
++      .select('id, role, name')
++      .eq('id', userId)
++      .maybeSingle();
++    if (error || !data || !isRole(data.role)) return null;
++    return { id: data.id, role: data.role, name: data.name };
++  } catch {
++    return null;
++  }
++}
+diff --git a/src/features/auth/auth-context.ts b/src/features/auth/auth-context.ts
+new file mode 100644
+index 0000000..b454e2f
+--- /dev/null
++++ b/src/features/auth/auth-context.ts
+@@ -0,0 +1,4 @@
++import { createContext } from 'react';
++import type { AuthState } from './types';
++
++export const AuthContext = createContext<AuthState | null>(null);
+diff --git a/src/features/auth/errors.test.ts b/src/features/auth/errors.test.ts
+new file mode 100644
+index 0000000..c21a9b5
+--- /dev/null
++++ b/src/features/auth/errors.test.ts
+@@ -0,0 +1,24 @@
++import { describe, expect, it } from 'vitest';
++import { mapAuthError } from './errors';
++
++describe('mapAuthError', () => {
++  it.each([
++    ['invalid_credentials', 'invalidCredentials'],
++    ['user_already_exists', 'emailTaken'],
++    ['email_exists', 'emailTaken'],
++    ['weak_password', 'weakPassword'],
++    ['over_request_rate_limit', 'rateLimited'],
++    ['over_email_send_rate_limit', 'rateLimited'],
++  ])('maps code %s to %s', (code, kind) => {
++    expect(mapAuthError({ code })).toBe(kind);
++  });
++
++  it('recognises the legacy invalid-credentials message', () => {
++    expect(mapAuthError({ message: 'Invalid login credentials' })).toBe('invalidCredentials');
++  });
++
++  it('falls back to generic for anything else', () => {
++    expect(mapAuthError({ code: 'something_new' })).toBe('generic');
++    expect(mapAuthError({})).toBe('generic');
++  });
++});
+diff --git a/src/features/auth/errors.ts b/src/features/auth/errors.ts
+new file mode 100644
+index 0000000..0c58d27
+--- /dev/null
++++ b/src/features/auth/errors.ts
+@@ -0,0 +1,28 @@
++export type AuthErrorKind =
++  | 'invalidCredentials'
++  | 'emailTaken'
++  | 'weakPassword'
++  | 'rateLimited'
++  | 'confirmationRequired'
++  | 'generic';
++
++type ErrorLike = { code?: string | undefined; message?: string | undefined };
++
++// Maps a Supabase Auth error to one of our kinds. UI text for each kind is in i18n/id.ts.
++export function mapAuthError(error: ErrorLike): AuthErrorKind {
++  switch (error.code) {
++    case 'invalid_credentials':
++      return 'invalidCredentials';
++    case 'user_already_exists':
++    case 'email_exists':
++      return 'emailTaken';
++    case 'weak_password':
++      return 'weakPassword';
++    case 'over_request_rate_limit':
++    case 'over_email_send_rate_limit':
++      return 'rateLimited';
++  }
++  // Older responses carry only a message.
++  if (error.message?.toLowerCase().includes('invalid login credentials')) return 'invalidCredentials';
++  return 'generic';
++}
+diff --git a/src/features/auth/forms.test.tsx b/src/features/auth/forms.test.tsx
+new file mode 100644
+index 0000000..783bf0d
+--- /dev/null
++++ b/src/features/auth/forms.test.tsx
+@@ -0,0 +1,97 @@
++import { render, screen } from '@testing-library/react';
++import userEvent from '@testing-library/user-event';
++import { MemoryRouter } from 'react-router-dom';
++import { beforeEach, describe, expect, it, vi } from 'vitest';
++import { id } from '../../i18n/id';
++import { signInWithPassword, signUpWithPassword } from './api';
++import { LoginPage } from './LoginPage';
++import { SignupPage } from './SignupPage';
++
++vi.mock('./api', () => ({
++  signInWithPassword: vi.fn(),
++  signUpWithPassword: vi.fn(),
++  signOut: vi.fn(),
++  fetchProfile: vi.fn(),
++}));
++
++const t = id.auth;
++
++beforeEach(() => {
++  vi.mocked(signInWithPassword).mockReset();
++  vi.mocked(signUpWithPassword).mockReset();
++});
++
++function renderPage(page: 'login' | 'signup') {
++  return render(<MemoryRouter>{page === 'login' ? <LoginPage /> : <SignupPage />}</MemoryRouter>);
++}
++
++describe('LoginPage', () => {
++  it('shows validation errors and does not call the API for empty input', async () => {
++    const user = userEvent.setup();
++    renderPage('login');
++    await user.click(screen.getByRole('button', { name: t.login }));
++    expect(screen.getByText(t.validation.emailInvalid)).toBeInTheDocument();
++    expect(screen.getByText(t.validation.passwordRequired)).toBeInTheDocument();
++    expect(signInWithPassword).not.toHaveBeenCalled();
++  });
++
++  it('submits the trimmed email and the password', async () => {
++    vi.mocked(signInWithPassword).mockResolvedValue(null);
++    const user = userEvent.setup();
++    renderPage('login');
++    await user.type(screen.getByLabelText(t.email), '  sari@mail.com ');
++    await user.type(screen.getByLabelText(t.password), 'secret123');
++    await user.click(screen.getByRole('button', { name: t.login }));
++    expect(signInWithPassword).toHaveBeenCalledWith('sari@mail.com', 'secret123');
++  });
++
++  it('shows the Indonesian message for wrong credentials and re-enables the button', async () => {
++    vi.mocked(signInWithPassword).mockResolvedValue('invalidCredentials');
++    const user = userEvent.setup();
++    renderPage('login');
++    await user.type(screen.getByLabelText(t.email), 'sari@mail.com');
++    await user.type(screen.getByLabelText(t.password), 'wrong-password');
++    await user.click(screen.getByRole('button', { name: t.login }));
++    expect(await screen.findByRole('alert')).toHaveTextContent(t.errors.invalidCredentials);
++    expect(screen.getByRole('button', { name: t.login })).toBeEnabled();
++  });
++});
++
++describe('SignupPage', () => {
++  it('rejects a short password and does not call the API', async () => {
++    const user = userEvent.setup();
++    renderPage('signup');
++    await user.type(screen.getByLabelText(t.name), 'Sari');
++    await user.type(screen.getByLabelText(t.email), 'sari@mail.com');
++    await user.type(screen.getByLabelText(t.password), '1234567');
++    await user.click(screen.getByRole('button', { name: t.signup }));
++    expect(screen.getByText(t.validation.passwordShort)).toBeInTheDocument();
++    expect(signUpWithPassword).not.toHaveBeenCalled();
++  });
++
++  it('submits name, email and password and never sends a role', async () => {
++    vi.mocked(signUpWithPassword).mockResolvedValue(null);
++    const user = userEvent.setup();
++    renderPage('signup');
++    await user.type(screen.getByLabelText(t.name), 'Sari');
++    await user.type(screen.getByLabelText(t.email), 'sari@mail.com');
++    await user.type(screen.getByLabelText(t.password), '12345678');
++    await user.click(screen.getByRole('button', { name: t.signup }));
++    expect(signUpWithPassword).toHaveBeenCalledWith({
++      name: 'Sari',
++      email: 'sari@mail.com',
++      password: '12345678',
++    });
++  });
++
++  it('shows the email-taken message', async () => {
++    vi.mocked(signUpWithPassword).mockResolvedValue('emailTaken');
++    const user = userEvent.setup();
++    renderPage('signup');
++    await user.type(screen.getByLabelText(t.name), 'Sari');
++    await user.type(screen.getByLabelText(t.email), 'sari@mail.com');
++    await user.type(screen.getByLabelText(t.password), '12345678');
++    await user.click(screen.getByRole('button', { name: t.signup }));
++    expect(await screen.findByRole('alert')).toHaveTextContent(t.errors.emailTaken);
++  });
++});
+diff --git a/src/features/auth/roles.ts b/src/features/auth/roles.ts
+new file mode 100644
+index 0000000..41c4c3c
+--- /dev/null
++++ b/src/features/auth/roles.ts
+@@ -0,0 +1,5 @@
++import type { AppRole } from './types';
++
++export function roleHome(role: AppRole): string {
++  return role === 'therapist' ? '/therapist' : '/app';
++}
+diff --git a/src/features/auth/types.ts b/src/features/auth/types.ts
+new file mode 100644
+index 0000000..cf88f41
+--- /dev/null
++++ b/src/features/auth/types.ts
+@@ -0,0 +1,10 @@
++export type AppRole = 'client' | 'therapist';
++
++export type Profile = { id: string; role: AppRole; name: string };
++
++export type AuthState =
++  | { status: 'loading' }
++  | { status: 'signedOut' }
++  | { status: 'signedIn'; userId: string; profile: Profile }
++  // Signed in, but the profile could not be loaded.
++  | { status: 'error' };
+diff --git a/src/features/auth/useAuth.ts b/src/features/auth/useAuth.ts
+new file mode 100644
+index 0000000..f3d68a7
+--- /dev/null
++++ b/src/features/auth/useAuth.ts
+@@ -0,0 +1,9 @@
++import { useContext } from 'react';
++import { AuthContext } from './auth-context';
++import type { AuthState } from './types';
++
++export function useAuth(): AuthState {
++  const value = useContext(AuthContext);
++  if (!value) throw new Error('useAuth must be used inside <AuthProvider>');
++  return value;
++}
+diff --git a/src/features/auth/validation.test.ts b/src/features/auth/validation.test.ts
+new file mode 100644
+index 0000000..275da0c
+--- /dev/null
++++ b/src/features/auth/validation.test.ts
+@@ -0,0 +1,28 @@
++import { describe, expect, it } from 'vitest';
++import { id } from '../../i18n/id';
++import { hasErrors, validateLogin, validateSignup } from './validation';
++
++describe('validateLogin', () => {
++  it('accepts a valid email and any non-empty password', () => {
++    expect(hasErrors(validateLogin({ email: 'a@b.co', password: 'x' }))).toBe(false);
++  });
++
++  it('flags a bad email and an empty password', () => {
++    const errors = validateLogin({ email: 'not-an-email', password: '' });
++    expect(errors.email).toBe(id.auth.validation.emailInvalid);
++    expect(errors.password).toBe(id.auth.validation.passwordRequired);
++  });
++});
++
++describe('validateSignup', () => {
++  it('accepts valid input', () => {
++    expect(hasErrors(validateSignup({ name: 'Sari', email: 'sari@mail.com', password: '12345678' }))).toBe(false);
++  });
++
++  it('requires a name, a valid email and 8+ characters', () => {
++    const errors = validateSignup({ name: '  ', email: 'x', password: '1234567' });
++    expect(errors.name).toBe(id.auth.validation.nameRequired);
++    expect(errors.email).toBe(id.auth.validation.emailInvalid);
++    expect(errors.password).toBe(id.auth.validation.passwordShort);
++  });
++});
+diff --git a/src/features/auth/validation.ts b/src/features/auth/validation.ts
+new file mode 100644
+index 0000000..0a39a5b
+--- /dev/null
++++ b/src/features/auth/validation.ts
+@@ -0,0 +1,28 @@
++import { id } from '../../i18n/id';
++
++export const MIN_PASSWORD_LENGTH = 8;
++
++const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
++
++export type FieldErrors = Partial<Record<'name' | 'email' | 'password', string>>;
++
++export function hasErrors(errors: FieldErrors): boolean {
++  return Object.keys(errors).length > 0;
++}
++
++export function validateLogin(input: { email: string; password: string }): FieldErrors {
++  const t = id.auth.validation;
++  const errors: FieldErrors = {};
++  if (!EMAIL_PATTERN.test(input.email.trim())) errors.email = t.emailInvalid;
++  if (input.password.length === 0) errors.password = t.passwordRequired;
++  return errors;
++}
++
++export function validateSignup(input: { name: string; email: string; password: string }): FieldErrors {
++  const t = id.auth.validation;
++  const errors: FieldErrors = {};
++  if (input.name.trim().length === 0) errors.name = t.nameRequired;
++  if (!EMAIL_PATTERN.test(input.email.trim())) errors.email = t.emailInvalid;
++  if (input.password.length < MIN_PASSWORD_LENGTH) errors.password = t.passwordShort;
++  return errors;
++}
+diff --git a/src/i18n/id.ts b/src/i18n/id.ts
+index a34aa1f..aab43ad 100644
+--- a/src/i18n/id.ts
++++ b/src/i18n/id.ts
+@@ -1,9 +1,52 @@
+ // All UI text lives here (Indonesian). Components must not hard-code user-facing strings.
+ export const id = {
+   appName: 'Pemesanan Terapi',
+-  home: {
+-    subtitle: 'Prototipe sedang dibangun. Halaman ini hanya memastikan aplikasi berhasil dipasang.',
+-    checkStatus: 'Cek status',
++  common: {
++    loading: 'Memuat…',
++  },
++  auth: {
++    loginTitle: 'Masuk',
++    loginSubtitle: 'Masuk untuk memesan atau mengelola janji temu.',
++    signupTitle: 'Buat akun',
++    signupSubtitle: 'Daftar sebagai klien untuk memesan sesi terapi.',
++    name: 'Nama lengkap',
++    email: 'Email',
++    password: 'Kata sandi',
++    login: 'Masuk',
++    signup: 'Daftar',
++    submitting: 'Memproses…',
++    noAccount: 'Belum punya akun?',
++    hasAccount: 'Sudah punya akun?',
++    logout: 'Keluar',
++    validation: {
++      nameRequired: 'Nama wajib diisi.',
++      emailInvalid: 'Masukkan alamat email yang valid.',
++      passwordRequired: 'Kata sandi wajib diisi.',
++      passwordShort: 'Kata sandi minimal 8 karakter.',
++    },
++    errors: {
++      invalidCredentials: 'Email atau kata sandi salah.',
++      emailTaken: 'Email ini sudah terdaftar. Silakan masuk.',
++      weakPassword: 'Kata sandi terlalu lemah. Gunakan minimal 8 karakter.',
++      rateLimited: 'Terlalu banyak percobaan. Silakan coba lagi nanti.',
++      confirmationRequired:
++        'Akun dibuat, tetapi konfirmasi email masih aktif di Supabase. Nonaktifkan konfirmasi email untuk prototipe ini.',
++      generic: 'Terjadi kesalahan. Silakan coba lagi.',
++    },
++  },
++  profileError: {
++    title: 'Profil tidak dapat dimuat',
++    body: 'Silakan keluar lalu masuk kembali.',
++  },
++  clientHome: {
++    title: 'Beranda klien',
++    greeting: (name: string) => `Halo, ${name}.`,
++    placeholder: 'Pemesanan akan tersedia pada tahap berikutnya.',
++  },
++  therapistHome: {
++    title: 'Beranda terapis',
++    greeting: (name: string) => `Halo, ${name}.`,
++    placeholder: 'Jadwal dan janji temu akan tersedia pada tahap berikutnya.',
+   },
+   health: {
+     title: 'Status aplikasi',
+diff --git a/src/main.tsx b/src/main.tsx
+index e23a9ef..2de23d2 100644
+--- a/src/main.tsx
++++ b/src/main.tsx
+@@ -1,6 +1,7 @@
+ import { StrictMode } from 'react';
+ import { createRoot } from 'react-dom/client';
+ import { BrowserRouter } from 'react-router-dom';
++import { AuthProvider } from '@/features/auth/AuthProvider';
+ import { AppRoutes } from './app/AppRoutes';
+ import './index.css';
+ 
+@@ -10,7 +11,9 @@ if (!rootElement) throw new Error('Root element #root not found');
+ createRoot(rootElement).render(
+   <StrictMode>
+     <BrowserRouter>
+-      <AppRoutes />
++      <AuthProvider>
++        <AppRoutes />
++      </AuthProvider>
+     </BrowserRouter>
+   </StrictMode>,
+ );
+diff --git a/supabase/migrations/.gitkeep b/supabase/migrations/.gitkeep
+deleted file mode 100644
+index e69de29..0000000
+diff --git a/supabase/migrations/20261208000000_m1_profiles_auth.sql b/supabase/migrations/20261208000000_m1_profiles_auth.sql
+new file mode 100644
+index 0000000..79fea88
+--- /dev/null
++++ b/supabase/migrations/20261208000000_m1_profiles_auth.sql
+@@ -0,0 +1,77 @@
++-- M1: roles, profiles, sign-up trigger, role helper, RLS on profiles.
++
++create type public.app_role as enum ('client', 'therapist');
++
++create table public.profiles (
++  id uuid primary key references auth.users (id) on delete cascade,
++  role public.app_role not null default 'client',
++  name text not null check (length(trim(name)) > 0),
++  created_at timestamptz not null default now()
++);
++
++alter table public.profiles enable row level security;
++
++-- Explicit privileges: do not rely on the project's default grants.
++-- Users can read profiles (filtered by RLS) and update ONLY their own name column.
++-- Nobody can insert or delete through the API, and nobody can change `role` through the API.
++revoke all on table public.profiles from anon, authenticated;
++grant select on table public.profiles to authenticated;
++grant update (name) on table public.profiles to authenticated;
++
++create policy profiles_select_own on public.profiles
++  for select to authenticated
++  using (id = (select auth.uid()));
++
++-- Therapist profiles are visible to every signed-in user (needed for search results in M3).
++create policy profiles_select_therapists on public.profiles
++  for select to authenticated
++  using (role = 'therapist');
++
++-- A therapist reading the clients on their own appointments is added in M3, when `appointments` exists.
++
++create policy profiles_update_own on public.profiles
++  for update to authenticated
++  using (id = (select auth.uid()))
++  with check (id = (select auth.uid()));
++
++-- Role lookup for later policies and functions. security definer avoids recursive RLS.
++create function public.current_app_role()
++returns public.app_role
++language sql
++stable
++security definer
++set search_path = public
++as $$
++  select role from public.profiles where id = (select auth.uid())
++$$;
++
++revoke execute on function public.current_app_role() from public, anon;
++grant execute on function public.current_app_role() to authenticated;
++
++-- Sign-up always creates a CLIENT profile. Anything the browser sends as a role is ignored.
++create function public.handle_new_user()
++returns trigger
++language plpgsql
++security definer
++set search_path = public
++as $$
++begin
++  insert into public.profiles (id, role, name)
++  values (
++    new.id,
++    'client',
++    coalesce(
++      nullif(trim(new.raw_user_meta_data ->> 'name'), ''),
++      nullif(split_part(new.email, '@', 1), ''),
++      'Pengguna'
++    )
++  );
++  return new;
++end;
++$$;
++
++revoke execute on function public.handle_new_user() from public, anon, authenticated;
++
++create trigger on_auth_user_created
++  after insert on auth.users
++  for each row execute function public.handle_new_user();
+diff --git a/supabase/tests/.gitkeep b/supabase/tests/.gitkeep
+deleted file mode 100644
+index e69de29..0000000
+diff --git a/supabase/tests/001_profiles_rls.test.sql b/supabase/tests/001_profiles_rls.test.sql
+new file mode 100644
+index 0000000..c9ba031
+--- /dev/null
++++ b/supabase/tests/001_profiles_rls.test.sql
+@@ -0,0 +1,127 @@
++begin;
++select plan(20);
++
++-- Fixtures (run as the test owner). The sign-up trigger creates the profiles.
++insert into auth.users (id, email, raw_user_meta_data) values
++  ('aaaaaaaa-0000-0000-0000-000000000001', 'client.a@test.local', '{"name":"Client A"}'),
++  ('aaaaaaaa-0000-0000-0000-000000000002', 'client.b@test.local', '{"name":"Client B"}'),
++  ('aaaaaaaa-0000-0000-0000-000000000003', 'sneaky@test.local', '{"name":"Sneaky","role":"therapist"}'),
++  ('aaaaaaaa-0000-0000-0000-000000000004', 'blank@test.local', '{"name":"   "}'),
++  ('aaaaaaaa-0000-0000-0000-000000000005', 'therapist@test.local', '{"name":"Therapist T"}');
++
++update public.profiles set role = 'therapist' where id = 'aaaaaaaa-0000-0000-0000-000000000005';
++
++-- Structure and sign-up trigger
++select is(
++  (select relrowsecurity from pg_class where oid = 'public.profiles'::regclass),
++  true,
++  'RLS is enabled on profiles'
++);
++select is(
++  (select role::text from public.profiles where id = 'aaaaaaaa-0000-0000-0000-000000000001'),
++  'client',
++  'sign-up creates a client profile'
++);
++select is(
++  (select name from public.profiles where id = 'aaaaaaaa-0000-0000-0000-000000000001'),
++  'Client A',
++  'name comes from the sign-up metadata'
++);
++select is(
++  (select role::text from public.profiles where id = 'aaaaaaaa-0000-0000-0000-000000000003'),
++  'client',
++  'a role sent in the sign-up metadata is ignored'
++);
++select is(
++  (select name from public.profiles where id = 'aaaaaaaa-0000-0000-0000-000000000004'),
++  'blank',
++  'a blank name falls back to the email local part'
++);
++
++-- As client A
++select set_config('request.jwt.claims', '{"sub":"aaaaaaaa-0000-0000-0000-000000000001","role":"authenticated"}', true);
++set local role authenticated;
++
++select is(
++  (select count(*) from public.profiles where id = 'aaaaaaaa-0000-0000-0000-000000000001'),
++  1::bigint,
++  'a client reads their own profile'
++);
++select is(
++  (select count(*) from public.profiles where id = 'aaaaaaaa-0000-0000-0000-000000000002'),
++  0::bigint,
++  'a client cannot read another client profile'
++);
++select is(
++  (select count(*) from public.profiles where id = 'aaaaaaaa-0000-0000-0000-000000000005' and role = 'therapist'),
++  1::bigint,
++  'a client can read therapist profiles'
++);
++select is(public.current_app_role()::text, 'client', 'current_app_role returns client');
++select lives_ok(
++  $$update public.profiles set name = 'Client A2' where id = 'aaaaaaaa-0000-0000-0000-000000000001'$$,
++  'a client can update their own name'
++);
++select is(
++  (select name from public.profiles where id = 'aaaaaaaa-0000-0000-0000-000000000001'),
++  'Client A2',
++  'the name was updated'
++);
++select throws_ok(
++  $$update public.profiles set role = 'therapist' where id = 'aaaaaaaa-0000-0000-0000-000000000001'$$,
++  '42501',
++  null,
++  'a client cannot change their own role'
++);
++select is(
++  (with u as (
++     update public.profiles set name = 'Hacked'
++     where id = 'aaaaaaaa-0000-0000-0000-000000000002' returning 1
++   ) select count(*) from u),
++  0::bigint,
++  'a client cannot update another profile'
++);
++select throws_ok(
++  $$insert into public.profiles (id, name) values ('aaaaaaaa-0000-0000-0000-000000000009', 'X')$$,
++  '42501',
++  null,
++  'a client cannot insert profiles'
++);
++select throws_ok(
++  $$delete from public.profiles where id = 'aaaaaaaa-0000-0000-0000-000000000001'$$,
++  '42501',
++  null,
++  'a client cannot delete profiles'
++);
++
++-- As the therapist
++reset role;
++select set_config('request.jwt.claims', '{"sub":"aaaaaaaa-0000-0000-0000-000000000005","role":"authenticated"}', true);
++set local role authenticated;
++
++select is(
++  (select count(*) from public.profiles where role = 'client'),
++  0::bigint,
++  'a therapist cannot read client profiles (access via appointments arrives in M3)'
++);
++select is(public.current_app_role()::text, 'therapist', 'current_app_role returns therapist');
++select is(
++  (select count(*) from public.profiles where id in (
++    'aaaaaaaa-0000-0000-0000-000000000001', 'aaaaaaaa-0000-0000-0000-000000000002',
++    'aaaaaaaa-0000-0000-0000-000000000003', 'aaaaaaaa-0000-0000-0000-000000000004',
++    'aaaaaaaa-0000-0000-0000-000000000005')),
++  1::bigint,
++  'a therapist sees only therapist profiles among the fixtures (their own)'
++);
++
++-- As an anonymous visitor
++reset role;
++select set_config('request.jwt.claims', '{"role":"anon"}', true);
++set local role anon;
++
++select throws_ok($$select * from public.profiles$$, '42501', null, 'anon cannot read profiles');
++select throws_ok($$select public.current_app_role()$$, '42501', null, 'anon cannot call current_app_role');
++
++reset role;
++select * from finish();
++rollback;
