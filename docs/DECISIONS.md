@@ -34,3 +34,12 @@ One line per decision: what, why.
 - Docs: the Prototype Scope Document and Agent Build Spec (Claude Docs) were updated for shadcn/ui, Tailwind v4, React 19, Lucide and the dark-mode exclusion. Re-export them to Markdown into the Project after any further edit.
 - Testing: pgTAP test files switch to `postgres` at the start and after every role change (`set local role postgres;`), because the remote CLI login role `cli_login_postgres` cannot use the `extensions` schema. A data-modifying CTE in a test is written as a top-level `WITH ... SELECT is(...)` statement.
 - M1 closed: all 20 pgTAP assertions plus the app checks pass.
+- M2: Availability is edited as a draft with one Save button (only the changes are sent), not auto-saved per cell.
+- M2: Save feedback is an inline alert; toasts (Sonner) arrive in M4.
+- M2: Explicit grants on `profiles`, `therapists` and `availability` to `service_role`, so the seed does not depend on project default grants.
+- M2: Re-running the seed resets demo passwords, therapist profiles and availability, so it doubles as demo recovery.
+- M2: The seed runs with Node's built-in type stripping (no new dependency); `allowImportingTsExtensions` enabled for it.
+- M2: `service_name` must not be blank (database check and form validation).
+- M2: `textarea`, `toggle` and `skeleton` are hand-written stand-ins until added with the shadcn CLI.
+- M2: `button` and `input` heights raised to at least 44px again (theming edit, spec tap-target rule).
+- M2: shadcn files import `cn` from the `cn` package (shadcn's current default); own code keeps using `@/lib/utils`.

@@ -1,6 +1,8 @@
 import { Route, Routes } from 'react-router-dom';
 import { LoginPage } from '@/features/auth/LoginPage';
 import { SignupPage } from '@/features/auth/SignupPage';
+import { AvailabilityPage } from '@/features/therapist/AvailabilityPage';
+import { ProfilePage } from '@/features/therapist/ProfilePage';
 import { ClientHomePage } from './ClientHomePage';
 import { HealthPage } from './HealthPage';
 import { NotFoundPage } from './NotFoundPage';
@@ -27,6 +29,8 @@ export function AppRoutes() {
 
       <Route path="/therapist" element={<RequireRole role="therapist" />}>
         <Route index element={<TherapistHomePage />} />
+        <Route path="profile" element={<ProfilePage />} />
+        <Route path="availability" element={<AvailabilityPage />} />
         <Route path="*" element={<NotFoundPage />} />
       </Route>
 

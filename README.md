@@ -31,7 +31,9 @@ Generated files land in `src/components/ui`. After adding, localize any built-in
    npx supabase link --project-ref <project-ref>
    npx supabase db push
    ```
-4. **Create a test therapist** (therapists cannot be created from the app): sign up in the app, then run in the Dashboard SQL editor:
+4. **Seed the demo accounts** (after `db push`; safe to re-run): `npm run seed`. Accounts are listed in `docs/DEMO_SCRIPT.md`.
+   You can point `E2E_THERAPIST_EMAIL` / `E2E_THERAPIST_PASSWORD` at one of them.
+   Manual alternative, **creating a test therapist** by hand: (therapists cannot be created from the app): sign up in the app, then run in the Dashboard SQL editor:
    ```sql
    update public.profiles set role = 'therapist'
    where id = (select id from auth.users where email = 'the-email-you-signed-up-with');

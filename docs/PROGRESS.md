@@ -41,3 +41,18 @@
 - The e2e sign-up test creates real users in the hosted project each run.
 - `input`, `label`, `card`, `alert` are hand-written stand-ins for the shadcn versions.
 - Therapist visibility of client profiles is deferred to M3 (see DECISIONS).
+
+## M2: Therapist side
+
+**Built**
+- Migration `20261210000000_m2_therapists_availability.sql` (tables, RLS, grants) and pgTAP `002_therapists_availability_rls.test.sql`
+- `/therapist/profile` and `/therapist/availability` with loading, empty and error states
+- Seed (5 therapists, 3 clients, availability) and `docs/DEMO_SCRIPT.md` v1
+- Component tests (availability, profile), seed-data test, e2e persistence test
+
+**Skipped (later milestones)**
+- Seed: past appointments with notes and upcoming bookings (M5)
+
+**Known issues**
+- Indonesian copy needs review by a native speaker.
+- Leaving a page with unsaved changes discards them without a warning.
