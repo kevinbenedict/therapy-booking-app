@@ -11,4 +11,4 @@ supabase/.branches
 .DS_Store
 *.log
 *.patch
-snapshot.zip
+snapshot*.zip

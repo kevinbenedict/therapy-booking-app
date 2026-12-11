@@ -46,9 +46,51 @@ export const id = {
     body: 'Silakan keluar lalu masuk kembali.',
   },
   clientHome: {
-    title: 'Beranda klien',
+    title: 'Pesan sesi terapi',
     greeting: (name: string) => `Halo, ${name}.`,
-    placeholder: 'Pemesanan akan tersedia pada tahap berikutnya.',
+  },
+  booking: {
+    search: {
+      subtitle: 'Pilih tanggal dan jam, lalu cari terapis yang tersedia.',
+      date: 'Tanggal',
+      slots: 'Jam (WIB)',
+      submit: 'Cari terapis',
+    },
+    results: {
+      title: 'Terapis tersedia',
+      choose: 'Pilih',
+      empty: 'Tidak ada terapis yang tersedia pada waktu ini. Coba pilih jam lain.',
+      changeTime: 'Ubah waktu',
+    },
+    pay: {
+      title: 'Pembayaran',
+      therapist: 'Terapis',
+      service: 'Layanan',
+      date: 'Tanggal',
+      time: 'Waktu',
+      total: 'Total',
+      pay: 'Bayar',
+      paying: 'Memproses pembayaran…',
+      notFound: 'Data pemesanan tidak ditemukan. Silakan pilih ulang.',
+    },
+    confirmation: {
+      title: 'Pemesanan berhasil',
+      body: 'Sesi Anda sudah terjadwal. Sampai jumpa!',
+      paid: 'Pembayaran berhasil',
+      bookAnother: 'Pesan sesi lain',
+      notFound: 'Pemesanan tidak ditemukan.',
+    },
+    errors: {
+      slotTaken: 'Slot ini baru saja dipesan. Silakan pilih waktu lain.',
+      invalidSlot: 'Waktu ini sudah lewat. Silakan pilih waktu lain.',
+      therapistUnavailable:
+        'Terapis ini tidak lagi tersedia pada waktu tersebut. Silakan pilih terapis atau waktu lain.',
+      generic: 'Terjadi kesalahan. Silakan coba lagi.',
+    },
+  },
+  calendar: {
+    previousMonth: 'Bulan sebelumnya',
+    nextMonth: 'Bulan berikutnya',
   },
   therapistHome: {
     title: 'Beranda terapis',

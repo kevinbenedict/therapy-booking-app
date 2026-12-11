@@ -56,3 +56,19 @@
 **Known issues**
 - Indonesian copy needs review by a native speaker.
 - Leaving a page with unsaved changes discards them without a warning.
+
+## M3: Client booking
+
+**Built**
+- Migration `20261211000000_m3_appointments_booking.sql`: `appointments` + RLS (read-only for users), deferred profiles policy (therapist reads clients on their appointments), `search_available_therapists`, `book_appointment`
+- pgTAP `003_appointments_booking.test.sql` (37 assertions: RLS, direct writes, booking and search rules, profiles clause, anon)
+- Screens `/app`, `/app/results`, `/app/pay`, `/app/confirmation/:id`; `PaymentProvider` + mock; time utils; clock core
+- Unit, component and e2e (race) tests
+
+**Skipped (later milestones)**
+- Simulate-time control and 30-second tick (M4); appointment list (M4)
+
+**Known issues**
+- Indonesian copy needs review by a native speaker.
+- `calendar`, `popover`, `badge` are hand-written stand-ins (see DECISIONS).
+- The race e2e leaves a far-future appointment behind on every run.
