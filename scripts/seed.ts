@@ -1,7 +1,11 @@
 // Idempotent demo seed, run locally by the owner: `npm run seed`.
 // Uses the secret (service role) key from the environment. Never import this from src/.
-// Re-running resets the demo accounts' passwords, therapist profiles and availability.
+// Re-running resets the demo accounts' passwords, therapist profiles and availability, and
+// replaces ALL appointments of the demo therapists (including leftovers from tests and demos)
+// with the planned ones, so it doubles as demo recovery.
 import { createClient } from '@supabase/supabase-js';
+import { randomUUID } from 'node:crypto';
+import { resolvePlan } from './seed-appointments.ts';
 import { clients, DEMO_PASSWORD, therapists } from './seed-data.ts';
 
 const url = process.env.VITE_SUPABASE_URL;
@@ -63,9 +67,11 @@ async function ensureUser(
 }
 
 const known = await existingUserIds();
+const userIds = new Map<string, string>();
 
 for (const therapist of therapists) {
   const id = await ensureUser(known, therapist, 'therapist');
+  userIds.set(therapist.email, id);
 
   const { error: therapistError } = await supabase.from('therapists').upsert({
     id,
@@ -86,6 +92,34 @@ for (const therapist of therapists) {
 }
 
 for (const client of clients) {
-  await ensureUser(known, client, 'client');
+  userIds.set(client.email, await ensureUser(known, client, 'client'));
   console.log(`Client ready: ${client.email}`);
 }
+
+// Appointments: clear the demo therapists' rows (notes cascade), then insert the plan.
+const therapistIds = therapists.map((t) => userIds.get(t.email) ?? '');
+const { error: wipeError } = await supabase.from('appointments').delete().in('therapist_id', therapistIds);
+check('clear appointments', wipeError);
+
+const rows = resolvePlan(new Date()).map((item) => ({
+  id: randomUUID(),
+  client_id: userIds.get(item.clientEmail) ?? '',
+  therapist_id: userIds.get(item.therapistEmail) ?? '',
+  slot_start: item.slotStart.toISOString(),
+  completed_at: item.completedAt?.toISOString() ?? null,
+  notes: item.notes,
+}));
+const { error: appointmentError } = await supabase
+  .from('appointments')
+  .insert(rows.map(({ notes: _notes, ...row }) => row));
+check('appointments', appointmentError);
+
+const { error: notesError } = await supabase.from('session_notes').insert(
+  rows.flatMap((row) =>
+    row.notes && row.completed_at
+      ? [{ appointment_id: row.id, notes: row.notes, saved_at: row.completed_at }]
+      : [],
+  ),
+);
+check('session notes', notesError);
+console.log(`Appointments ready: ${rows.length} (${rows.filter((r) => r.notes).length} completed)`);

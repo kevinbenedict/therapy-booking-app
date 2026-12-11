@@ -13,6 +13,7 @@
     "typecheck": "tsc --noEmit",
     "lint": "eslint .",
     "seed": "node --experimental-strip-types --env-file=.env.local scripts/seed.ts",
+    "seed:check": "node --experimental-strip-types --env-file=.env.local scripts/check-seed.ts",
     "format": "prettier --write .",
     "format:check": "prettier --check .",
     "test": "vitest run",

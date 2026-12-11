@@ -62,3 +62,8 @@ One line per decision: what, why.
 - M4: The therapist toast shows on the dashboard only.
 - M4: `complete_appointment` trims surrounding whitespace and returns `forbidden` for another therapist's appointment.
 - M4: The demo-script e2e books a random far-future 10:00 slot (not "tomorrow"), sets the clock offset directly and uses therapist 2, so repeated runs do not fill the demo day. Past seeded notes are checked in M5.
+- M5: The seed now also replaces all appointments (and, by cascade, notes) of the demo therapists on every run, so it clears e2e leftovers and doubles as demo recovery. Plan lives in `scripts/seed-appointments.ts`, relative to the seed day in WIB: 4 completed sessions with notes (3, 7, 14, 21 days ago; terapis1, 2, 4, 1) and 3 upcoming (days +2, +3, +4; two for terapis1, avoiding 10:00 and later than the demo slot).
+- M5: `npm run seed:check` runs the seed twice and compares row counts with the plan (no duplicates). It needs the real project, so it is a script, not a pgTAP test.
+- M5: Tap targets: every `button` and `toggle` size is now at least 44px (xs, sm, icon variants included), tabs list is h-11 and the calendar cell is 44px (`--cell-size`). Theming edits; re-apply after any `--overwrite`.
+- M5: Favicon is `public/favicon.svg` (leaf on the primary color) instead of an emoji data URL. The page title stays the static `Pemesanan Terapi` (no per-route titles).
+- M5: Copy review edits: `confirmationRequired` no longer mentions Supabase; seed service description typo fixed (it said "elancarkan").
