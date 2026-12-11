@@ -89,3 +89,19 @@
 - `button` sizes (36/40px) and calendar day cells (32px) are below 44px again, apparently after a shadcn overwrite; fix before the demo.
 - M5: seeded upcoming bookings of the main therapist should be later than the demo slot, or "next appointment" jumps to them first.
 - The e2e tests leave far-future appointments and test users behind.
+
+## M5: Demo readiness
+
+**Built**
+- Full seed: 4 completed past sessions with notes, 3 upcoming bookings (2 for the main therapist, later than the demo slot); re-running replaces the demo therapists' appointments, so no duplicates
+- `npm run seed:check` (runs the seed twice and compares counts); unit test for the seed plan (valid slots, matches availability, no clashes)
+- Tap targets of 44px or more on buttons, toggles, tabs and calendar days; favicon (`public/favicon.svg`); copy fixes
+- Final `docs/DEMO_SCRIPT.md` (accounts, recommended slots, steps, recovery plan); e2e `seeded-history.spec.ts`
+
+**Skipped**
+- Per-route page titles (static title only)
+
+**Known issues**
+- Indonesian copy still needs review by a native speaker.
+- Not run here: typecheck, lint, Vitest, e2e, `seed:check` and the phone and laptop run on the deployed build are yours to do.
+- Running e2e against the demo project leaves test data; re-run `npm run seed` afterwards.

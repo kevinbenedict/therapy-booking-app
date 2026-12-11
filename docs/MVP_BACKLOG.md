@@ -13,3 +13,4 @@ Ideas and requests that are out of prototype scope. Do not build these in the pr
 - Capacitor (or similar) mobile wrapper
 - Dark mode (and any theme switcher)
 - Prevent a client from booking two therapists at the same hour
+- Per-route document titles (e.g. "Janji temu saya – Pemesanan Terapi")

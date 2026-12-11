@@ -39,7 +39,7 @@ export const id = {
       weakPassword: 'Kata sandi terlalu lemah. Gunakan minimal 8 karakter.',
       rateLimited: 'Terlalu banyak percobaan. Silakan coba lagi nanti.',
       confirmationRequired:
-        'Akun dibuat, tetapi konfirmasi email masih aktif di Supabase. Nonaktifkan konfirmasi email untuk prototipe ini.',
+        'Akun berhasil dibuat, tetapi email Anda perlu dikonfirmasi sebelum dapat masuk.',
       generic: 'Terjadi kesalahan. Silakan coba lagi.',
     },
   },
