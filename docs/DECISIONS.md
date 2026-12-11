@@ -43,3 +43,15 @@ One line per decision: what, why.
 - M2: `textarea`, `toggle` and `skeleton` are hand-written stand-ins until added with the shadcn CLI.
 - M2: `button` and `input` heights raised to at least 44px again (theming edit, spec tap-target rule).
 - M2: shadcn files import `cn` from the `cn` package (shadcn's current default); own code keeps using `@/lib/utils`.
+- M3: Dependencies: `react-day-picker` (for the shadcn calendar) and `date-fns` raised to ^4 so DayPicker and our code share one date-fns; `date-fns-tz` 3.2 supports both.
+- M3: `calendar`, `popover` and `badge` in `src/components/ui` are hand-written stand-ins until added with the shadcn CLI. Calendar edits (localization): Indonesian date-fns locale, Monday first, month caption, weekday names from `id.weekdays`, nav labels from `id.calendar`, 44px day cells. Re-apply after `--overwrite`.
+- M3: Clock core (`src/lib/clock.ts`: `getNow`, `useNow`, sessionStorage offset) built now because the search screen needs "now". The floating control and 30-second tick stay in M4. The ESLint ban on `Date.now()` / `new Date()` already existed from M0.
+- M3: Slot checks live in an internal `assert_bookable_slot` helper shared by both functions (execute revoked from everyone; only the security definer functions call it). Not-the-client callers get `forbidden` (42501).
+- M3: The server cannot tell a past slot from an off-hour slot (both `invalid_slot`), so `invalid_slot` shows the past-slot string.
+- M3: The slot and therapist travel in the URL (`?slot=<UTC ISO>&therapist=<id>`) so a reload keeps working; the pay screen re-reads name, service and price from the database.
+- M3: When booking fails with `slot_taken`, `invalid_slot` or `therapist_unavailable`, the pay screen navigates back to the results with `location.state.notice`, and the results screen shows that message above a fresh search.
+- M3: Search default date is today (WIB), or tomorrow once the 17:00 slot has started.
+- M3: `search_available_therapists` orders results by name.
+- M3: Explicit `service_role` grants on `appointments` for the M5 seed.
+- M3: The race e2e uses Citra (seed therapist 3) and the seeded clients, books a random slot 40 to 740 days ahead, and leaves that appointment behind (bookings are non-cancellable). M5 should clear such rows when it reseeds.
+- M3: Replaced the placeholder `ClientHomePage` with `features/booking/SearchPage`; `clientHome.title` is now `Pesan sesi terapi` (existing tests reference the key).

@@ -1,9 +1,12 @@
 import { Route, Routes } from 'react-router-dom';
 import { LoginPage } from '@/features/auth/LoginPage';
 import { SignupPage } from '@/features/auth/SignupPage';
+import { ConfirmationPage } from '@/features/booking/ConfirmationPage';
+import { PayPage } from '@/features/booking/PayPage';
+import { ResultsPage } from '@/features/booking/ResultsPage';
+import { SearchPage } from '@/features/booking/SearchPage';
 import { AvailabilityPage } from '@/features/therapist/AvailabilityPage';
 import { ProfilePage } from '@/features/therapist/ProfilePage';
-import { ClientHomePage } from './ClientHomePage';
 import { HealthPage } from './HealthPage';
 import { NotFoundPage } from './NotFoundPage';
 import { PublicOnly, RequireRole, RootRedirect } from './guards';
@@ -23,7 +26,10 @@ export function AppRoutes() {
       </Route>
 
       <Route path="/app" element={<RequireRole role="client" />}>
-        <Route index element={<ClientHomePage />} />
+        <Route index element={<SearchPage />} />
+        <Route path="results" element={<ResultsPage />} />
+        <Route path="pay" element={<PayPage />} />
+        <Route path="confirmation/:appointmentId" element={<ConfirmationPage />} />
         <Route path="*" element={<NotFoundPage />} />
       </Route>
 

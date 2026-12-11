@@ -5,5 +5,5 @@ const rupiah = new Intl.NumberFormat('id-ID', {
 });
 
 export function formatIDR(amount: number): string {
-  return rupiah.format(amount);
+  return rupiah.format(amount).replace(/\s/g, ' ');
 }
