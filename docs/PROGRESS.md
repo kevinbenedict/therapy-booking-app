@@ -105,3 +105,26 @@
 - Indonesian copy still needs review by a native speaker.
 - Not run here: typecheck, lint, Vitest, e2e, `seed:check` and the phone and laptop run on the deployed build are yours to do.
 - Running e2e against the demo project leaves test data; re-run `npm run seed` afterwards.
+
+## M6: Hardening checks and handoff
+
+**Built**
+- `supabase/tests/005_roles_matrix.test.sql` (57 assertions): one per cell of the section 5 matrix for client, therapist and anon (including two clients and two therapists, so "never other users' data" is tested both ways)
+- `supabase/tests/006_security_audit.test.sql` (16 assertions): RLS and a policy on every `public` table, no anon table privileges, no direct writes on `appointments` and `session_notes`, role column not updatable, every `security definer` function sets `search_path = public`, is not executable by anon, checks `auth.uid()` and role, only the three spec functions exist, Realtime publishes only `appointments`
+- `npm run audit` (`scripts/audit.ts`): secret scan of repo, `dist/` and (with `AUDIT_URL` in `.env.local`) the deployed bundle; `.env` ignored; only `scripts/` reads the service role key; email confirmation off (live sign-up returns a session); sign-up metadata role ignored; role update blocked through the API
+- No application code, migration or policy changed
+
+**Before you sign off (your checks)**
+1. `npm run test:db` (expect 001 to 006 green: 20 + 24 + 37 + 25 + 57 + 16 assertions)
+2. `npm run build`, then `npm run audit` (add `AUDIT_URL` for the deployed bundle)
+3. Dashboard: Authentication > Providers > Email > "Confirm email" is off (the audit also proves this)
+4. Host environment: `VITE_DEMO_MODE=true`, no `SUPABASE_SERVICE_ROLE_KEY` set on the host. Log in on the deployed URL and check the clock button shows
+5. `npm run test:all`, then `npm run seed`, then the demo script once on the phone and laptop
+
+**Summary of the prototype**
+- Built: email/password auth with client and therapist roles enforced by RLS; therapist profile and weekly availability; client booking (search, mock payment, confirmation) with race-safe double-booking protection; appointment lifecycle derived from the app clock; therapist completion with notes readable by both sides; live updates; demo clock control; full seed and demo script with recovery plan
+- Shortcuts (deliberate): email confirmation off, no password reset; payment always succeeds; no cancel, reschedule, no-show or auto-close; notes cannot be edited; simulate-time exists only in the browser (the server does not check time on completion); fictional data only, no encryption-at-rest, audit logging or legal review; no dark mode; shadcn stand-ins edited by hand (see DECISIONS)
+- Known issues: Indonesian copy needs review by a native speaker; unsaved changes on profile and availability are discarded without warning; e2e runs leave test users and far-future appointments (re-run `npm run seed`); a client can book two therapists at the same hour; page title is static; the pgTAP suite runs against the dev project, so keep the `pgtap` extension off in production
+- MVP backlog: `docs/MVP_BACKLOG.md`
+
+**Not run here:** nothing (pgTAP, audit, typecheck, lint, Vitest, e2e). I only had the code, so the 57 + 16 assertion counts are from the file contents; if `plan()` mismatches, tell me the output.

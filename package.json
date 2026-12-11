@@ -14,6 +14,7 @@
     "lint": "eslint .",
     "seed": "node --experimental-strip-types --env-file=.env.local scripts/seed.ts",
     "seed:check": "node --experimental-strip-types --env-file=.env.local scripts/check-seed.ts",
+    "audit": "node --experimental-strip-types --env-file=.env.local scripts/audit.ts",
     "format": "prettier --write .",
     "format:check": "prettier --check .",
     "test": "vitest run",

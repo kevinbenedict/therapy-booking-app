@@ -14,3 +14,6 @@ Ideas and requests that are out of prototype scope. Do not build these in the pr
 - Dark mode (and any theme switcher)
 - Prevent a client from booking two therapists at the same hour
 - Per-route document titles (e.g. "Janji temu saya – Pemesanan Terapi")
+- Warn before leaving the profile or availability screen with unsaved changes
+- Cleanup of test users and far-future appointments left by the e2e tests (today: re-run `npm run seed`)
+- Run the pgTAP suite in CI against a disposable database instead of the dev project

@@ -6,7 +6,8 @@ All data is fictional. Password for **every** account: `DemoTerapi2026!`
 
 1. `npm run seed` on your laptop. It resets passwords, therapist profiles, availability **and all appointments of the demo therapists**, so every run starts clean.
 2. Open the deployed URL on the phone (client) and the laptop (therapist). Check `VITE_DEMO_MODE=true` on the host: the round clock button shows at the top right after login.
-3. Do **not** run the e2e tests against the demo project right before the demo; they leave test data behind.
+3. Optional safety check: put `AUDIT_URL=<deployed url>` in `.env.local`, then `npm run audit` (no secret in the bundle, email confirmation off). It leaves one throwaway user; run it before `npm run seed`, not after.
+4. Do **not** run the e2e tests against the demo project right before the demo; they leave test data behind.
 
 ## Accounts
 
