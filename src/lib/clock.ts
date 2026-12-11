@@ -1,9 +1,16 @@
 // App clock (spec 6.7): the only place that reads the real time.
 // "Now" is the real time plus an offset in milliseconds kept in sessionStorage, so the demo
-// control (M4) can jump forward in this browser session only. The server never sees the offset.
-import { useState } from 'react';
+// control can jump forward in this browser session only. The server never sees the offset.
+import { useEffect, useState } from 'react';
 
 const OFFSET_KEY = 'app-clock-offset-ms';
+export const TICK_MS = 30_000;
+
+const listeners = new Set<() => void>();
+
+function notify(): void {
+  listeners.forEach((listener) => listener());
+}
 
 export function getOffsetMs(): number {
   try {
@@ -20,6 +27,7 @@ export function setOffsetMs(ms: number): void {
   } catch {
     // Storage unavailable: the clock simply stays on real time.
   }
+  notify();
 }
 
 export function resetOffset(): void {
@@ -28,14 +36,33 @@ export function resetOffset(): void {
   } catch {
     // Nothing to reset.
   }
+  notify();
 }
 
 export function getNow(): Date {
   return new Date(Date.now() + getOffsetMs());
 }
 
-/** The time when the component first rendered. The 30-second tick that keeps it fresh arrives in M4. */
+export function advanceClock(ms: number): void {
+  setOffsetMs(getOffsetMs() + ms);
+}
+
+/** Moves the app clock so that "now" is `target`. */
+export function jumpTo(target: Date): void {
+  setOffsetMs(target.getTime() - Date.now());
+}
+
+/** "Now" for rendering: refreshed every 30 seconds and whenever the offset changes. */
 export function useNow(): Date {
-  const [now] = useState(getNow);
+  const [now, setNow] = useState(getNow);
+  useEffect(() => {
+    const update = () => setNow(getNow());
+    listeners.add(update);
+    const timer = window.setInterval(update, TICK_MS);
+    return () => {
+      listeners.delete(update);
+      window.clearInterval(timer);
+    };
+  }, []);
   return now;
 }

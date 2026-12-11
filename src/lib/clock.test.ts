@@ -1,6 +1,15 @@
-import { renderHook } from '@testing-library/react';
+import { act, renderHook } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { getNow, getOffsetMs, resetOffset, setOffsetMs, useNow } from './clock';
+import {
+  advanceClock,
+  getNow,
+  getOffsetMs,
+  jumpTo,
+  resetOffset,
+  setOffsetMs,
+  TICK_MS,
+  useNow,
+} from './clock';
 
 const REAL_NOW = '2026-12-14T03:00:00.000Z';
 
@@ -49,5 +58,23 @@ describe('app clock', () => {
     setOffsetMs(60 * 60 * 1000);
     const { result } = renderHook(() => useNow());
     expect(result.current.toISOString()).toBe('2026-12-14T04:00:00.000Z');
+  });
+
+  it('advances cumulatively and jumps to a given time', () => {
+    advanceClock(60 * 60 * 1000);
+    advanceClock(60 * 60 * 1000);
+    expect(getNow().toISOString()).toBe('2026-12-14T05:00:00.000Z');
+    jumpTo(new Date('2026-12-15T03:00:00.000Z'));
+    expect(getNow().toISOString()).toBe('2026-12-15T03:00:00.000Z');
+  });
+
+  it('useNow updates when the offset changes and on every tick', () => {
+    const { result } = renderHook(() => useNow());
+    act(() => advanceClock(60 * 60 * 1000));
+    expect(result.current.toISOString()).toBe('2026-12-14T04:00:00.000Z');
+    act(() => {
+      vi.advanceTimersByTime(TICK_MS);
+    });
+    expect(result.current.toISOString()).toBe('2026-12-14T04:00:30.000Z');
   });
 });

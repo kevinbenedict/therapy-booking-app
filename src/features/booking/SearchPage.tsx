@@ -1,6 +1,6 @@
-import { CalendarDays, Search } from 'lucide-react';
+import { CalendarCheck, CalendarDays, Search } from 'lucide-react';
 import { useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import { Button } from '@/components/ui/button';
 import { Calendar } from '@/components/ui/calendar';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
@@ -33,11 +33,15 @@ export function SearchPage() {
   const [pickerOpen, setPickerOpen] = useState(false);
 
   const slots = buildDaySlots(dateKey);
+  // The clock moves, so a slot picked earlier may have started by now.
+  const selectedHour = slots.some((s) => s.hour === hour && isSlotInFuture(s.start, now))
+    ? hour
+    : null;
   const todayKey = wibDateKey(now);
 
   function search() {
-    if (hour === null) return;
-    const slot = slotStartUtc(dateKey, hour);
+    if (selectedHour === null) return;
+    const slot = slotStartUtc(dateKey, selectedHour);
     navigate(`/app/results?slot=${encodeURIComponent(slot.toISOString())}`);
   }
 
@@ -83,9 +87,9 @@ export function SearchPage() {
           {slots.map((slot) => (
             <Button
               key={slot.hour}
-              variant={hour === slot.hour ? 'default' : 'outline'}
+              variant={selectedHour === slot.hour ? 'default' : 'outline'}
               disabled={!isSlotInFuture(slot.start, now)}
-              aria-pressed={hour === slot.hour}
+              aria-pressed={selectedHour === slot.hour}
               onClick={() => setHour(slot.hour)}
               data-testid={`booking-slot-${slot.hour}`}
               className="tabular-nums"
@@ -96,9 +100,16 @@ export function SearchPage() {
         </div>
       </section>
 
-      <Button size="lg" disabled={hour === null} onClick={search} data-testid="search-submit">
+      <Button size="lg" disabled={selectedHour === null} onClick={search} data-testid="search-submit">
         <Search aria-hidden="true" />
         {t.submit}
+      </Button>
+
+      <Button asChild variant="secondary" className="h-11">
+        <Link to="/app/appointments">
+          <CalendarCheck aria-hidden="true" />
+          {id.clientHome.appointmentsLink}
+        </Link>
       </Button>
 
       <LogoutButton />

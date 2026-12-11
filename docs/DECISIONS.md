@@ -55,3 +55,10 @@ One line per decision: what, why.
 - M3: Explicit `service_role` grants on `appointments` for the M5 seed.
 - M3: The race e2e uses Citra (seed therapist 3) and the seeded clients, books a random slot 40 to 740 days ahead, and leaves that appointment behind (bookings are non-cancellable). M5 should clear such rows when it reseeds.
 - M3: Replaced the placeholder `ClientHomePage` with `features/booking/SearchPage`; `clientHome.title` is now `Pesan sesi terapi` (existing tests reference the key).
+- M4: Replaced the sonner, tabs and dialog stand-ins with shadcn CLI versions; re-applied Indonesian labels, light-only toast theme and 44px targets.
+- M4: Tabs are used for the days of the therapist week view (readable at 390px); client appointments are plain sections, so nothing is hidden during the live demo.
+- M4: "Next appointment" in the demo clock means the caller's earliest uncompleted appointment that starts after the current app time. The control is a top-right button on signed-in screens.
+- M4: Realtime also reloads once the channel is ready and on window focus. A failed background reload keeps the data already on screen.
+- M4: The therapist toast shows on the dashboard only.
+- M4: `complete_appointment` trims surrounding whitespace and returns `forbidden` for another therapist's appointment.
+- M4: The demo-script e2e books a random far-future 10:00 slot (not "tomorrow"), sets the clock offset directly and uses therapist 2, so repeated runs do not fill the demo day. Past seeded notes are checked in M5.
