@@ -2,6 +2,8 @@ import { Navigate, Outlet } from 'react-router-dom';
 import { roleHome } from '@/features/auth/roles';
 import type { AppRole } from '@/features/auth/types';
 import { useAuth } from '@/features/auth/useAuth';
+import { DemoClockControl } from '@/features/appointments/DemoClockControl';
+import { env } from '@/lib/env';
 import { LoadingScreen } from './LoadingScreen';
 import { ProfileErrorScreen } from './ProfileErrorScreen';
 
@@ -14,7 +16,12 @@ export function RequireRole({ role }: { role: AppRole }) {
   if (auth.status === 'signedOut') return <Navigate to="/login" replace />;
   if (auth.status === 'error') return <ProfileErrorScreen />;
   if (auth.profile.role !== role) return <Navigate to={roleHome(auth.profile.role)} replace />;
-  return <Outlet />;
+  return (
+    <>
+      <Outlet />
+      {env.demoMode ? <DemoClockControl /> : null}
+    </>
+  );
 }
 
 /** Login and signup: signed-in users go to their own home instead. */

@@ -72,3 +72,20 @@
 - Indonesian copy needs review by a native speaker.
 - `calendar`, `popover`, `badge` are hand-written stand-ins (see DECISIONS).
 - The race e2e leaves a far-future appointment behind on every run.
+
+## M4: Lifecycle, notes, realtime
+
+**Built**
+- Migration `20261212000000_m4_session_notes_realtime.sql` (`session_notes` + RLS, `complete_appointment`, Realtime on `appointments`) and pgTAP `004` (25 assertions)
+- `/app/appointments`, therapist dashboard, `/therapist/calendar`, `/therapist/appointments/:id` with completion
+- `getAppointmentState`, 30-second tick, demo clock control, live updates and new-booking toast
+- Unit, component and demo-script e2e tests
+
+**Skipped (M5)**
+- Seed: past appointments with notes and upcoming bookings
+
+**Known issues**
+- Indonesian copy needs review by a native speaker.
+- `button` sizes (36/40px) and calendar day cells (32px) are below 44px again, apparently after a shadcn overwrite; fix before the demo.
+- M5: seeded upcoming bookings of the main therapist should be later than the demo slot, or "next appointment" jumps to them first.
+- The e2e tests leave far-future appointments and test users behind.

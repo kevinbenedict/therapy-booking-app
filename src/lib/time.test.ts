@@ -13,6 +13,8 @@ import {
   slotStartUtc,
   wibDateKey,
   wibHour,
+  addDaysToKey,
+  weekDateKeys,
 } from './time';
 
 const at = (iso: string) => new Date(iso);
@@ -94,5 +96,20 @@ describe('date picker helpers', () => {
     expect(parseSlotParam('2026-12-14T03:00:00.000Z')?.toISOString()).toBe('2026-12-14T03:00:00.000Z');
     expect(parseSlotParam('bukan tanggal')).toBeNull();
     expect(parseSlotParam(null)).toBeNull();
+  });
+});
+
+describe('week helpers', () => {
+  it('builds Monday to Sunday around a date, across a month boundary', () => {
+    expect(weekDateKeys('2027-01-03')).toEqual([
+      '2026-12-28',
+      '2026-12-29',
+      '2026-12-30',
+      '2026-12-31',
+      '2027-01-01',
+      '2027-01-02',
+      '2027-01-03',
+    ]);
+    expect(addDaysToKey('2026-12-31', 1)).toBe('2027-01-01');
   });
 });

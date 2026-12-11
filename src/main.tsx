@@ -1,6 +1,7 @@
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import { BrowserRouter } from 'react-router-dom';
+import { Toaster } from '@/components/ui/sonner';
 import { AuthProvider } from '@/features/auth/AuthProvider';
 import { AppRoutes } from './app/AppRoutes';
 import './index.css';
@@ -13,6 +14,7 @@ createRoot(rootElement).render(
     <BrowserRouter>
       <AuthProvider>
         <AppRoutes />
+        <Toaster position="top-center" />
       </AuthProvider>
     </BrowserRouter>
   </StrictMode>,

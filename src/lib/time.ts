@@ -2,7 +2,7 @@
 import { format, parse } from 'date-fns';
 import { id as idLocale } from 'date-fns/locale';
 import { formatInTimeZone, fromZonedTime } from 'date-fns-tz';
-import { SLOT_HOURS } from './slots';
+import { SLOT_HOURS, WEEKDAYS } from './slots';
 
 export const WIB = 'Asia/Jakarta';
 
@@ -63,7 +63,21 @@ export function parseSlotParam(value: string | null): Date | null {
   return Number.isNaN(date.getTime()) ? null : date;
 }
 
+export function addDaysToKey(dateKey: string, days: number): string {
+  return wibDateKey(new Date(slotStartUtc(dateKey, 12).getTime() + days * 24 * 60 * 60 * 1000));
+}
+
+/** The 7 date keys (Monday to Sunday) of the week that contains `dateKey`. */
+export function weekDateKeys(dateKey: string): string[] {
+  const monday = addDaysToKey(dateKey, 1 - isoWeekday(slotStartUtc(dateKey, 12)));
+  return WEEKDAYS.map((weekday) => addDaysToKey(monday, weekday - 1));
+}
+
 // Display (id-ID, WIB, 24-hour).
+
+export function formatWibShortDate(instant: Date): string {
+  return formatInTimeZone(instant, WIB, 'd MMM', { locale: idLocale });
+}
 
 export function formatWibDate(instant: Date): string {
   return formatInTimeZone(instant, WIB, 'EEEE, d MMMM yyyy', { locale: idLocale });

@@ -14,6 +14,13 @@ vi.mock('@/features/auth/api', () => ({
   fetchProfile: vi.fn(),
 }));
 
+// The therapist home loads appointments and subscribes to Realtime.
+vi.mock('@/features/appointments/api', () => ({
+  fetchAppointments: vi.fn().mockResolvedValue([]),
+  fetchNextSlotStart: vi.fn(),
+  subscribeToAppointments: vi.fn(() => () => {}),
+}));
+
 const signedOut: AuthState = { status: 'signedOut' };
 const client: AuthState = {
   status: 'signedIn',

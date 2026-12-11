@@ -54,6 +54,9 @@ export function ConfirmationPage() {
             </CardContent>
           </Card>
           <Button asChild size="lg">
+            <Link to="/app/appointments">{id.clientHome.appointmentsLink}</Link>
+          </Button>
+          <Button asChild size="lg" variant="outline">
             <Link to="/app">{t.bookAnother}</Link>
           </Button>
         </>
